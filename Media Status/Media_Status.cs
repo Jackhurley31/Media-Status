@@ -1135,79 +1135,131 @@ namespace MediaControlApp.Forms
                     treeShows.Nodes.Add(topContinueNode); // Index 0
                 }
 
-                // 4. Create "Recently Added" node directly BELOW "Continue" (Checking current calendar month)
+                // 4. Create "Recently Added" node directly BELOW "Continue"
                 TreeNode topRecentlyAddedNode = null;
-                DateTime now = DateTime.Now;
 
                 var recentItems = itemsToDisplay
-                    .Where(i =>
-                    {
-                        // Use cached date directly from memory to guarantee zero network lag on UI thread
-                        DateTime modDate = i.CachedDateModified;
-                        return modDate != DateTime.MinValue &&
-                               modDate.Year == now.Year &&
-                               modDate.Month == now.Month;
-                    })
+                    .Where(i => i.CachedDateModified != DateTime.MinValue)
                     .ToList();
 
                 if (recentItems.Any())
                 {
                     topRecentlyAddedNode = new TreeNode("Recently Added");
-                    treeShows.Nodes.Add(topRecentlyAddedNode); // Placed right below Continue
+                    treeShows.Nodes.Add(topRecentlyAddedNode);
 
-                    // TV Shows
-                    var recentShows = recentItems
-                        .Where(i => !IsFilmItem(i))
-                        .GroupBy(i => i.CachedSeriesName)
-                        .OrderBy(g => g.Key);
+                    DateTime oldestVisibleMonth = new DateTime(
+                        DateTime.Now.AddMonths(-5).Year,
+                        DateTime.Now.AddMonths(-5).Month,
+                        1);
 
-                    foreach (var show in recentShows)
+                    TreeNode olderNode = null;
+
+                    var monthGroups = recentItems
+                        .GroupBy(i => new DateTime(
+                            i.CachedDateModified.Year,
+                            i.CachedDateModified.Month,
+                            1))
+                        .OrderByDescending(g => g.Key);
+
+                    foreach (var monthGroup in monthGroups)
                     {
-                        if (string.IsNullOrWhiteSpace(show.Key))
-                            continue;
+                        bool isVisibleMonth = monthGroup.Key >= oldestVisibleMonth;
 
-                        string showNameClean = show.Key;
-                        var showItems = show.ToList();
+                        TreeNode monthNode;
 
-                        var showNode = topRecentlyAddedNode.Nodes.Add(showNameClean);
-                        showNode.Tag = showItems;
+                        if (isVisibleMonth)
+                        {
+                            monthNode = topRecentlyAddedNode.Nodes.Add(
+                                monthGroup.Key.ToString("MMMM yyyy"));
+                        }
+                        else
+                        {
+                            olderNode ??= topRecentlyAddedNode.Nodes.Add("Older...");
 
-                        var seasons = show
-                            .GroupBy(i => i.CachedSeason)
+                            monthNode = olderNode.Nodes.Add(
+                                monthGroup.Key.ToString("MMMM yyyy"));
+                        }
+
+                        // =====================================================
+                        // TV SHOWS
+                        // =====================================================
+
+                        var recentShows = monthGroup
+                            .Where(i => !IsFilmItem(i))
+                            .GroupBy(i => i.CachedSeriesName)
                             .OrderBy(g => g.Key);
 
-                        foreach (var season in seasons)
+                        foreach (var show in recentShows)
                         {
-                            string seasonLabel = "Season " + season.Key;
+                            if (string.IsNullOrWhiteSpace(show.Key))
+                                continue;
 
-                            var seasonNode = showNode.Nodes.Add(seasonLabel);
-                            seasonNode.Tag = season.ToList();
+                            string showNameClean = show.Key;
+                            var showItems = show.ToList();
 
-                            if (string.Equals(selectedShowName, showNameClean, StringComparison.OrdinalIgnoreCase) &&
-                                string.Equals(selectedSeasonText, seasonLabel, StringComparison.OrdinalIgnoreCase))
+                            var showNode = monthNode.Nodes.Add(showNameClean);
+                            showNode.Tag = showItems;
+
+                            var seasons = show
+                                .GroupBy(i => i.CachedSeason)
+                                .OrderBy(g => g.Key);
+
+                            foreach (var season in seasons)
                             {
-                                nodeToSelect = seasonNode;
+                                string seasonLabel = "Season " + season.Key;
+
+                                var seasonNode = showNode.Nodes.Add(seasonLabel);
+                                seasonNode.Tag = season.ToList();
+
+                                if (string.Equals(
+                                        selectedShowName,
+                                        showNameClean,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(
+                                        selectedSeasonText,
+                                        seasonLabel,
+                                        StringComparison.OrdinalIgnoreCase))
+                                {
+                                    nodeToSelect = seasonNode;
+                                }
                             }
                         }
-                    }
 
-                    // Films
-                    foreach (var film in recentItems
-                        .Where(IsFilmItem)
-                        .OrderByDescending(f => f.CachedDateModified))
-                    {
-                        string filmTitle = GetFilmTitle(film);
+                        // =====================================================
+                        // FILMS
+                        // =====================================================
 
-                        var filmNode = topRecentlyAddedNode.Nodes.Add(filmTitle);
-                        filmNode.Tag = new List<MediaItem> { film };
-
-                        if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
+                        foreach (var film in monthGroup
+                            .Where(IsFilmItem)
+                            .OrderByDescending(f => f.CachedDateModified))
                         {
-                            nodeToSelect = filmNode;
+                            string filmTitle = GetFilmTitle(film);
+
+                            var filmNode = monthNode.Nodes.Add(filmTitle);
+                            filmNode.Tag = new List<MediaItem> { film };
+
+                            if (string.Equals(
+                                    selectedShowName,
+                                    filmTitle,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                nodeToSelect = filmNode;
+                            }
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(cleanFilter))
+                        {
+                            monthNode.Expand();
                         }
                     }
 
-                    if (expandedShows.Contains("Recently Added") || !string.IsNullOrWhiteSpace(cleanFilter))
+                    if (olderNode != null)
+                    {
+                        olderNode.Collapse();
+                    }
+
+                    if (expandedShows.Contains("Recently Added") ||
+                        !string.IsNullOrWhiteSpace(cleanFilter))
                     {
                         topRecentlyAddedNode.Expand();
                     }
@@ -1608,12 +1660,32 @@ namespace MediaControlApp.Forms
             }
 
             // Walk up to the absolute root node to check the top-level section
-            TreeNode showNode = e.Node;
-            while (showNode.Parent != null)
+            string rootName = e.Node.Text.Trim();
+
+            TreeNode currentNode = e.Node;
+
+            // Walk upwards until we find the actual show node
+            while (currentNode.Parent != null)
             {
-                showNode = showNode.Parent;
+                string parentText =
+                    currentNode.Parent.Text.Replace("★ ", "").Trim();
+
+                if (parentText.Equals("Continue",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    parentText.Equals("Watched",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    parentText.Equals("Recently Added",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    parentText.Equals("Older...",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    IsVirtualFolder(parentText))
+                {
+                    break;
+                }
+
+                rootName = parentText;
+                currentNode = currentNode.Parent;
             }
-            string rootName = showNode.Text.Trim();
 
             // 2. Handle Film nodes (whether under Films, Watched, or Continue)
             if (isFilmBranch || rootName.Equals("Films", StringComparison.OrdinalIgnoreCase))
@@ -1676,9 +1748,8 @@ namespace MediaControlApp.Forms
                 }
             }
 
-            // 5. Final safety check
-            string[] ignoredCategories = { "Top", "Continue", "Watched", "Recently added", "Films" };
-            if (Array.Exists(ignoredCategories, cat => cat.Equals(showTitle, StringComparison.OrdinalIgnoreCase)))
+            // Ignore virtual folders and grouping nodes
+            if (IsVirtualFolder(showTitle))
             {
                 _posterCancellationTokenSource?.Cancel();
                 picPoster.Image = null;
@@ -1687,7 +1758,55 @@ namespace MediaControlApp.Forms
 
             // Fire asynchronously for TV Shows
             _ = LoadAutoOnlinePosterAsync(showTitle);
+
+
         }
+
+
+
+
+        private bool IsVirtualFolder(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return true;
+
+            text = text.Replace("★ ", "").Trim();
+
+            string[] virtualFolders =
+            {
+        "Top",
+        "Continue",
+        "Watched",
+        "Recently Added",
+        "Recently added",
+        "Films",
+        "Film",
+        "Older..."
+    };
+
+            if (virtualFolders.Any(v =>
+                v.Equals(text, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            string[] monthNames =
+{
+    "January","February","March","April","May","June",
+    "July","August","September","October","November","December"
+};
+
+            if (monthNames.Any(m =>
+                text.StartsWith(m + " ",
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+
 
 
 
@@ -4396,28 +4515,40 @@ namespace MediaControlApp.Forms
             if (_isProcessingStop) return;
             _isProcessingStop = true;
 
+            // Capture current selection BEFORE anything changes
+            TreeNode selectedNodeBeforeStop = treeShows.SelectedNode;
+
             // 1. Signal cancellation instantly
             _userStoppedPlayback = true;
             _playbackCts?.Cancel();
 
             // Grab the currently playing item from our active tracker or list selection
             MediaItem targetEp = _currentPlayingItem;
-            if (targetEp == null && listEpisodes.SelectedItems.Count > 0 &&
+
+            if (targetEp == null &&
+                listEpisodes.SelectedItems.Count > 0 &&
                 listEpisodes.SelectedItems[0].Tag is MediaItem selectedMedia)
             {
                 targetEp = selectedMedia;
             }
 
-            // Check if stopped within 30 seconds of the video end
-            if (targetEp != null && targetEp.Duration > TimeSpan.Zero && _currentVlcTime >= (targetEp.Duration.TotalSeconds - 30))
+            // Save watch/progress state
+            if (targetEp != null &&
+                targetEp.Duration > TimeSpan.Zero &&
+                _currentVlcTime >= (targetEp.Duration.TotalSeconds - 30))
             {
                 string currentUser = AppConfig.CurrentUser;
-                if (string.IsNullOrWhiteSpace(currentUser)) currentUser = "Default";
+                if (string.IsNullOrWhiteSpace(currentUser))
+                    currentUser = "Default";
 
                 targetEp.MarkWatched(currentUser);
                 targetEp.SetSavedPosition(currentUser, 0);
 
-                var masterItem = items.FirstOrDefault(i => string.Equals(i.FilePath, targetEp.FilePath, StringComparison.OrdinalIgnoreCase));
+                var masterItem = items.FirstOrDefault(i =>
+                    string.Equals(i.FilePath,
+                                  targetEp.FilePath,
+                                  StringComparison.OrdinalIgnoreCase));
+
                 if (masterItem != null)
                 {
                     masterItem.MarkWatched(currentUser);
@@ -4427,11 +4558,16 @@ namespace MediaControlApp.Forms
             else if (targetEp != null)
             {
                 string currentUser = AppConfig.CurrentUser;
-                if (string.IsNullOrWhiteSpace(currentUser)) currentUser = "Default";
+                if (string.IsNullOrWhiteSpace(currentUser))
+                    currentUser = "Default";
 
                 targetEp.SetSavedPosition(currentUser, _currentVlcTime);
 
-                var masterItem = items.FirstOrDefault(i => string.Equals(i.FilePath, targetEp.FilePath, StringComparison.OrdinalIgnoreCase));
+                var masterItem = items.FirstOrDefault(i =>
+                    string.Equals(i.FilePath,
+                                  targetEp.FilePath,
+                                  StringComparison.OrdinalIgnoreCase));
+
                 if (masterItem != null)
                 {
                     masterItem.SetSavedPosition(currentUser, _currentVlcTime);
@@ -4442,11 +4578,12 @@ namespace MediaControlApp.Forms
             _isPlaying = false;
 
             var procToKill = currentPlayingProcess;
+
             currentPlayingProcess = null;
             _currentPlayingItem = null;
             _currentVlcTime = 0;
 
-            // 2. Offload process killing and WaitForExit to a background thread
+            // Kill VLC safely
             await Task.Run(() =>
             {
                 if (procToKill != null)
@@ -4461,11 +4598,10 @@ namespace MediaControlApp.Forms
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Failed to kill tracked VLC process: {ex.Message}");
+                        Debug.WriteLine($"Failed to kill tracked VLC process: {ex.Message}");
                     }
                 }
 
-                // Fallback: Force kill ANY vlc process running if still open
                 try
                 {
                     foreach (var proc in Process.GetProcessesByName("vlc"))
@@ -4483,35 +4619,43 @@ namespace MediaControlApp.Forms
                 catch { }
             });
 
-            // 3. Save state in background and refresh tree safely preserving selection view
-            _backgroundSaveTask = Task.Run(() =>
+            try
             {
-                lock (_saveLock)
-                {
-                    SaveAndMergeState();
-                }
-            }).ContinueWith(_ =>
-            {
+                // ACTUALLY wait for save to finish
+                await SaveAndMergeState();
+
                 if (IsHandleCreated && !IsDisposed)
                 {
                     BeginInvoke(new Action(() =>
                     {
-                        _isProcessingStop = false;
-
-                        string previouslySelectedShow = treeShows.SelectedNode?.Text;
-                        BuildShowTree(); // Refresh UI to reflect watched status
-
-                        // Restore selection so it doesn't go blank
-                        if (!string.IsNullOrEmpty(previouslySelectedShow))
+                        try
                         {
-                            foreach (TreeNode node in treeShows.Nodes)
+                            Debug.WriteLine($"Before BuildShowTree - Selected={treeShows.SelectedNode?.FullPath}");
+                            Debug.WriteLine($"Before BuildShowTree - CurrentEpisodes={currentEpisodes?.Count ?? 0}");
+
+                            BuildShowTree();
+
+                            Debug.WriteLine($"After BuildShowTree - Selected={treeShows.SelectedNode?.FullPath}");
+
+                            // Force reload of episode list
+                            if (treeShows.SelectedNode?.Tag is List<MediaItem> activeSeasonItems)
                             {
-                                if (node.Text.Equals(previouslySelectedShow, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    treeShows.SelectedNode = node;
-                                    break;
-                                }
+                                currentEpisodes = activeSeasonItems;
+                                LoadEpisodes(currentEpisodes);
+
+                                Debug.WriteLine($"Reloaded {currentEpisodes.Count} episodes");
                             }
+                            else if (currentEpisodes != null && currentEpisodes.Count > 0)
+                            {
+                                // Fallback reload
+                                LoadEpisodes(currentEpisodes);
+
+                                Debug.WriteLine($"Fallback reload {currentEpisodes.Count} episodes");
+                            }
+                        }
+                        finally
+                        {
+                            _isProcessingStop = false;
                         }
                     }));
                 }
@@ -4519,7 +4663,12 @@ namespace MediaControlApp.Forms
                 {
                     _isProcessingStop = false;
                 }
-            });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Stop save failed: {ex.Message}");
+                _isProcessingStop = false;
+            }
         }
 
 
