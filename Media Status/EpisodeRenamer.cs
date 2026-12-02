@@ -33,6 +33,18 @@ public static class EpisodeRenamer
         string targetName = string.Empty;
         bool isFilmSelection = false;
 
+
+
+        bool IsMonthFolder(string text)
+        {
+            return Regex.IsMatch(
+                text,
+                @"^(January|February|March|April|May|June|July|August|September|October|November|December)\s+(19|20)\d{2}$",
+                RegexOptions.IgnoreCase);
+        }
+
+
+
         HashSet<string> categoryNodes = new(StringComparer.OrdinalIgnoreCase)
         {
             "Watched", "Continue", "Recently Added", "Films", "TV Shows", "All Shows", "Favorites", "Other"
@@ -88,9 +100,11 @@ public static class EpisodeRenamer
             {
                 string cleanedText = curr.Text.Replace("★ ", "").Trim();
 
-                if (!categoryNodes.Contains(cleanedText))
+                if (!categoryNodes.Contains(cleanedText) &&
+                    !IsMonthFolder(cleanedText))
                 {
-                    if (curr.Parent == null || categoryNodes.Contains(curr.Parent.Text.Trim()))
+                    if (curr.Parent == null || categoryNodes.Contains(curr.Parent.Text.Trim()) ||
+IsMonthFolder(curr.Parent.Text.Trim()))
                     {
                         targetName = cleanedText;
                         break;
