@@ -1229,14 +1229,17 @@ namespace MediaControlApp.Forms
                         // FILMS
                         // =====================================================
 
-                        foreach (var film in monthGroup
+                        var recentFilms = monthGroup
                             .Where(IsFilmItem)
-                            .OrderByDescending(f => f.CachedDateModified))
+                            .GroupBy(f => GetFilmTitle(f))
+                            .OrderBy(g => g.Key);
+
+                        foreach (var filmGroup in recentFilms)
                         {
-                            string filmTitle = GetFilmTitle(film);
+                            string filmTitle = filmGroup.Key;
 
                             var filmNode = monthNode.Nodes.Add(filmTitle);
-                            filmNode.Tag = new List<MediaItem> { film };
+                            filmNode.Tag = filmGroup.ToList();
 
                             if (string.Equals(
                                     selectedShowName,

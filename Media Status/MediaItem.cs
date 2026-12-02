@@ -277,10 +277,16 @@ namespace MediaControlApp.Models
             // Normalize spaces
             clean = Regex.Replace(clean, @"\s+", " ").Trim();
 
-            // Convert to Title Case
+            // Convert to Title Case only if the entire string is uppercase
             if (!string.IsNullOrWhiteSpace(clean))
             {
-                clean = CultureInfo.CurrentCulture.TextInfo.ToTitleCase(clean.ToLower());
+                if (clean == clean.ToUpperInvariant() &&
+                    clean.Contains(' ') &&
+                    clean.Length > 8)
+                {
+                    clean = CultureInfo.CurrentCulture.TextInfo
+                        .ToTitleCase(clean.ToLowerInvariant());
+                }
             }
 
             return clean;
