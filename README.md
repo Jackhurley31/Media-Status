@@ -32,7 +32,7 @@ If you find **Media Status** useful and want to support ongoing development, con
 * **VLC Media Player** (HTTP requests & process management)
 * **TVmaze API & TMDb API**
 
-This product uses the TVmaze API but is not endorsed or certified by TVmaze.
-This product uses the TMDB API but is not endorsed or certified by TMDB.
+* **This product uses the TVmaze API but is not endorsed or certified by TVmaze.* **
+* **This product uses the TMDB API but is not endorsed or certified by TMDB.* **
 
 [![](https://img.shields.io/github/v/release/Jackhurley31/Media-Status?label=Download%20Latest%20Release&style=for-the-badge)](https://github.com/Jackhurley31/Media-Status/releases/latest)
