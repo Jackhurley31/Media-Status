@@ -1858,7 +1858,7 @@ namespace MediaControlApp.Forms
                     if (isFilm)
                     {
                         // ==========================================
-                        // FILM METADATA DISPLAY (IMDb via OMDb API)
+                        // FILM METADATA DISPLAY (TMDb API)
                         // ==========================================
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
                         txtEpisodeSummary.SelectionColor = accentColor;
@@ -1870,46 +1870,48 @@ namespace MediaControlApp.Forms
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9f, FontStyle.Italic);
                         txtEpisodeSummary.SelectionColor = mutedColor;
-                        txtEpisodeSummary.AppendText("Fetching details from IMDb...\n");
+                        txtEpisodeSummary.AppendText("Fetching details from TMDb...\n");
                         txtEpisodeSummary.Visible = true;
 
                         string moviePlot = null;
-                        string imdbRating = null;
+                        double? tmdbRating = null;
 
                         try
                         {
                             // Extract a 4-digit year from the filename or path if available to prevent API mismatches
-                            string yearMatchStr = string.Empty;
+                            string yearParam = string.Empty;
                             var yearRegexMatch = System.Text.RegularExpressions.Regex.Match($"{selectedMedia.FilePath} {cleanTitle}", @"\b(19\d{2}|20\d{2})\b");
                             if (yearRegexMatch.Success)
                             {
-                                yearMatchStr = $"&y={yearRegexMatch.Value}";
+                                yearParam = $"&year={yearRegexMatch.Value}";
                             }
 
-                            // Clean up release years from the api search string so OMDb matches cleanly
+                            // Clean up release years from the API search string so TMDb matches cleanly
                             string apiSearchTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "").Trim();
+                            string tmdbApiKey = "YOUR_FREE_TMDB_API_KEY";
 
                             using (HttpClient client = new HttpClient())
                             {
                                 client.Timeout = TimeSpan.FromSeconds(4);
                                 client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
 
-                                // Free OMDb API endpoint with optional year parameter for precise targeting
-                                string omdbUrl = $"https://www.omdbapi.com/?t={Uri.EscapeDataString(apiSearchTitle)}{yearMatchStr}&apikey=trilogy";
-                                HttpResponseMessage response = await client.GetAsync(omdbUrl);
+                                string tmdbUrl = $"https://themoviedb.org{tmdbApiKey}&query={Uri.EscapeDataString(apiSearchTitle)}{yearParam}";
+                                HttpResponseMessage response = await client.GetAsync(tmdbUrl);
 
                                 if (response.IsSuccessStatusCode)
                                 {
                                     string jsonResponse = await response.Content.ReadAsStringAsync();
                                     using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
                                     {
-                                        if (doc.RootElement.TryGetProperty("Response", out var resProp) && resProp.GetString() == "True")
+                                        if (doc.RootElement.TryGetProperty("results", out var resultsArr) && resultsArr.GetArrayLength() > 0)
                                         {
-                                            if (doc.RootElement.TryGetProperty("Plot", out var plotProp))
+                                            var firstMatch = resultsArr[0];
+
+                                            if (firstMatch.TryGetProperty("overview", out var plotProp) && plotProp.ValueKind == JsonValueKind.String)
                                                 moviePlot = plotProp.GetString();
 
-                                            if (doc.RootElement.TryGetProperty("imdbRating", out var ratProp))
-                                                imdbRating = ratProp.GetString();
+                                            if (firstMatch.TryGetProperty("vote_average", out var ratProp) && ratProp.ValueKind == JsonValueKind.Number)
+                                                tmdbRating = ratProp.GetDouble();
                                         }
                                     }
                                 }
@@ -1932,14 +1934,14 @@ namespace MediaControlApp.Forms
                         txtEpisodeSummary.SelectionColor = mutedColor;
                         txtEpisodeSummary.AppendText("Movie / Film Release\n\n");
 
-                        // IMDb Star Rating
+                        // TMDb Star Rating (formatted to 1 decimal place, e.g., 7.8 / 10)
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
                         txtEpisodeSummary.SelectionColor = Color.Gold;
-                        txtEpisodeSummary.AppendText("★ IMDb Rating: ");
+                        txtEpisodeSummary.AppendText("★ Rating: ");
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
-                        txtEpisodeSummary.AppendText(!string.IsNullOrEmpty(imdbRating) && imdbRating != "N/A" ? $"{imdbRating} / 10\n\n" : "N/A\n\n");
+                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0 ? $"{tmdbRating.Value:F1} / 10\n\n" : "N/A\n\n");
 
                         // Plot Summary
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
@@ -1948,7 +1950,7 @@ namespace MediaControlApp.Forms
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
-                        txtEpisodeSummary.AppendText(!string.IsNullOrEmpty(moviePlot) && moviePlot != "N/A" ? $"{moviePlot}\n\n" : "No summary available for this film.\n\n");
+                        txtEpisodeSummary.AppendText(!string.IsNullOrWhiteSpace(moviePlot) ? $"{moviePlot}\n\n" : "No summary available for this film.\n\n");
 
                         // Footer
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);

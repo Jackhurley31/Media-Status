@@ -169,7 +169,7 @@ namespace MediaControlApp
         }
 
         /// <summary>
-        /// Downloads and caches a Film poster via IMDb.
+        /// Downloads and caches a Film poster via TMDb API.
         /// </summary>
         public static async Task<Image> ResolveOrDownloadFilmPosterAsync(
             string targetDir, string movieFileName, string rootFolder, CancellationToken cancellationToken)
@@ -192,10 +192,10 @@ namespace MediaControlApp
                 try { return LoadImageSafely(masterCachedPath); } catch { File.Delete(masterCachedPath); }
             }
 
+            string tmdbApiKey = "YOUR_FREE_TMDB_API_KEY";
             using (HttpClient client = new HttpClient())
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                string searchUrl = $"https://v2.sg.media-imdb.com/suggestion/x/{Uri.EscapeDataString(cleanTitle)}.json";
+                string searchUrl = $"https://themoviedb.org{tmdbApiKey}&query={Uri.EscapeDataString(cleanTitle)}";
 
                 HttpResponseMessage response = await client.GetAsync(searchUrl, cancellationToken);
                 if (response.IsSuccessStatusCode)
@@ -203,14 +203,15 @@ namespace MediaControlApp
                     string jsonResponse = await response.Content.ReadAsStringAsync(cancellationToken);
                     using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
                     {
-                        if (doc.RootElement.TryGetProperty("d", out var dArr) && dArr.GetArrayLength() > 0)
+                        if (doc.RootElement.TryGetProperty("results", out var resultsArr) && resultsArr.GetArrayLength() > 0)
                         {
-                            var firstMatch = dArr[0];
-                            if (firstMatch.TryGetProperty("i", out var imgObj) && imgObj.TryGetProperty("imageUrl", out var urlProp))
+                            var firstMatch = resultsArr[0];
+                            if (firstMatch.TryGetProperty("poster_path", out var posterProp) && posterProp.ValueKind == JsonValueKind.String)
                             {
-                                string imageUrl = urlProp.GetString();
-                                if (!string.IsNullOrEmpty(imageUrl))
+                                string posterPath = posterProp.GetString();
+                                if (!string.IsNullOrEmpty(posterPath))
                                 {
+                                    string imageUrl = $"https://tmdb.org{posterPath}";
                                     byte[] imageBytes = await client.GetByteArrayAsync(imageUrl, cancellationToken);
                                     await File.WriteAllBytesAsync(masterCachedPath, imageBytes, cancellationToken);
 

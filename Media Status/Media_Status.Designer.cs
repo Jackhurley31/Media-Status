@@ -56,6 +56,7 @@ namespace MediaControlApp.Forms
             tableLayoutPanel1 = new TableLayoutPanel();
             lblCurrentUser = new Label();
             version = new Label();
+            lbl_External_Links = new Label();
             BtnCheckTVMAZE = new Button();
             BtnCheckIMDb = new Button();
             splitMain = new SplitContainer();
@@ -129,9 +130,9 @@ namespace MediaControlApp.Forms
             groupBox1.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             groupBox1.Controls.Add(tableLayoutPanel1);
             groupBox1.Dock = DockStyle.Bottom;
-            groupBox1.Location = new Point(0, 438);
+            groupBox1.Location = new Point(0, 416);
             groupBox1.Name = "groupBox1";
-            groupBox1.Size = new Size(327, 87);
+            groupBox1.Size = new Size(327, 109);
             groupBox1.TabIndex = 8;
             groupBox1.TabStop = false;
             // 
@@ -146,24 +147,26 @@ namespace MediaControlApp.Forms
             tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle());
             tableLayoutPanel1.Controls.Add(lblCurrentUser, 1, 0);
             tableLayoutPanel1.Controls.Add(version, 0, 0);
-            tableLayoutPanel1.Controls.Add(BtnCheckTVMAZE, 0, 1);
-            tableLayoutPanel1.Controls.Add(BtnCheckIMDb, 0, 2);
+            tableLayoutPanel1.Controls.Add(lbl_External_Links, 0, 1);
+            tableLayoutPanel1.Controls.Add(BtnCheckTVMAZE, 0, 2);
+            tableLayoutPanel1.Controls.Add(BtnCheckIMDb, 0, 3);
             tableLayoutPanel1.Dock = DockStyle.Fill;
             tableLayoutPanel1.ForeColor = Color.Black;
             tableLayoutPanel1.Location = new Point(3, 19);
             tableLayoutPanel1.Name = "tableLayoutPanel1";
-            tableLayoutPanel1.RowCount = 3;
+            tableLayoutPanel1.RowCount = 4;
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
-            tableLayoutPanel1.Size = new Size(321, 65);
+            tableLayoutPanel1.RowStyles.Add(new RowStyle());
+            tableLayoutPanel1.Size = new Size(321, 87);
             tableLayoutPanel1.TabIndex = 9;
             // 
             // lblCurrentUser
             // 
             lblCurrentUser.AutoSize = true;
             lblCurrentUser.BackColor = Color.Transparent;
-            lblCurrentUser.Location = new Point(126, 1);
+            lblCurrentUser.Location = new Point(128, 1);
             lblCurrentUser.Name = "lblCurrentUser";
             lblCurrentUser.Size = new Size(70, 15);
             lblCurrentUser.TabIndex = 7;
@@ -179,20 +182,32 @@ namespace MediaControlApp.Forms
             version.TabIndex = 8;
             version.Text = "version";
             // 
+            // lbl_External_Links
+            // 
+            lbl_External_Links.AutoSize = true;
+            lbl_External_Links.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lbl_External_Links.Location = new Point(4, 17);
+            lbl_External_Links.Name = "lbl_External_Links";
+            lbl_External_Links.Size = new Size(87, 15);
+            lbl_External_Links.TabIndex = 9;
+            lbl_External_Links.Text = "External Links:";
+            // 
             // BtnCheckTVMAZE
             // 
             BtnCheckTVMAZE.AutoSize = true;
             BtnCheckTVMAZE.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             BtnCheckTVMAZE.BackgroundImageLayout = ImageLayout.Center;
             BtnCheckTVMAZE.Cursor = Cursors.Hand;
+            BtnCheckTVMAZE.FlatStyle = FlatStyle.System;
             BtnCheckTVMAZE.Font = new Font("Arial", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            BtnCheckTVMAZE.Image = Media_Status.Properties.Resources.tvm_logo;
-            BtnCheckTVMAZE.Location = new Point(1, 17);
-            BtnCheckTVMAZE.Margin = new Padding(0);
+            BtnCheckTVMAZE.Location = new Point(7, 36);
+            BtnCheckTVMAZE.Margin = new Padding(6, 3, 6, 3);
             BtnCheckTVMAZE.MaximumSize = new Size(115, 20);
             BtnCheckTVMAZE.Name = "BtnCheckTVMAZE";
-            BtnCheckTVMAZE.Size = new Size(115, 20);
+            BtnCheckTVMAZE.Padding = new Padding(6, 3, 6, 3);
+            BtnCheckTVMAZE.Size = new Size(111, 20);
             BtnCheckTVMAZE.TabIndex = 5;
+            BtnCheckTVMAZE.Text = "View TVMAZE";
             BtnCheckTVMAZE.Click += BtnCheckTVMAZE_Click;
             // 
             // BtnCheckIMDb
@@ -201,13 +216,16 @@ namespace MediaControlApp.Forms
             BtnCheckIMDb.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             BtnCheckIMDb.BackgroundImageLayout = ImageLayout.Center;
             BtnCheckIMDb.Cursor = Cursors.Hand;
+            BtnCheckIMDb.FlatStyle = FlatStyle.System;
             BtnCheckIMDb.Font = new Font("Arial", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            BtnCheckIMDb.Image = Media_Status.Properties.Resources.IMDb_Logo;
-            BtnCheckIMDb.Location = new Point(4, 41);
+            BtnCheckIMDb.Location = new Point(7, 63);
+            BtnCheckIMDb.Margin = new Padding(6, 3, 6, 3);
             BtnCheckIMDb.MaximumSize = new Size(115, 20);
             BtnCheckIMDb.Name = "BtnCheckIMDb";
-            BtnCheckIMDb.Size = new Size(115, 20);
+            BtnCheckIMDb.Padding = new Padding(6, 3, 6, 3);
+            BtnCheckIMDb.Size = new Size(92, 20);
             BtnCheckIMDb.TabIndex = 4;
+            BtnCheckIMDb.Text = "View IMDb";
             BtnCheckIMDb.Click += BtnCheckIMDb_Click;
             // 
             // splitMain
@@ -273,7 +291,7 @@ namespace MediaControlApp.Forms
             treeShows.HideSelection = false;
             treeShows.Location = new Point(0, 0);
             treeShows.Name = "treeShows";
-            treeShows.Size = new Size(327, 438);
+            treeShows.Size = new Size(327, 416);
             treeShows.TabIndex = 0;
             treeShows.AfterSelect += treeShows_AfterSelect;
             // 
@@ -768,5 +786,6 @@ namespace MediaControlApp.Forms
         private TableLayoutPanel tableLayoutPanel1;
         private Label lblCurrentUser;
         private Button BtnCheckTVMAZE;
+        private Label lbl_External_Links;
     }
 }
