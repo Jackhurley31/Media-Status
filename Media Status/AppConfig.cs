@@ -9,6 +9,9 @@ namespace Media_Status
 {
     public class UserSettings
     {
+
+        public string TmdbApiKey { get; set; } = string.Empty;
+
         public DateTime? NextUpdateReminder { get; set; }
 
         public bool DarkMode { get; set; } = true;

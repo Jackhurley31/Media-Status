@@ -83,6 +83,9 @@ namespace MediaControlApp
             txtPlayerPath.Text = _userSettings.CustomPlayerPath ?? string.Empty;
             chkRunOnStartup.Checked = _userSettings.RunOnStartup;
 
+            txtTmdbApiKey.Text = _userSettings.TmdbApiKey ?? string.Empty;
+
+
             RefreshExtensionList();
             ApplyDarkMode(_darkMode);
 
@@ -247,6 +250,13 @@ namespace MediaControlApp
                 txtPlayerPath.BackColor = enabled ? Color.FromArgb(45, 45, 45) : Color.White;
                 txtPlayerPath.ForeColor = textColor;
             }
+
+            if (txtTmdbApiKey != null)
+            {
+                txtTmdbApiKey.BackColor = enabled ? Color.FromArgb(45, 45, 45) : Color.White;
+                txtTmdbApiKey.ForeColor = textColor;
+            }
+
         }
 
         private void ApplyDarkModeRecursive(Control.ControlCollection controls, bool enabled, Color backColor, Color textColor, Color buttonBackColor, Color buttonBorderColor)
@@ -377,6 +387,15 @@ namespace MediaControlApp
                     AppConfig.Save(_userSettings);
                 }
             }
+
+            string newTmdbKey = txtTmdbApiKey.Text.Trim();
+            string existingTmdbKey = _userSettings.TmdbApiKey ?? string.Empty;
+
+            if (!string.Equals(newTmdbKey, existingTmdbKey, StringComparison.Ordinal))
+            {
+                _userSettings.TmdbApiKey = newTmdbKey;
+                AppConfig.Save(_userSettings);
+            }
         }
 
         private void btnOpenLocalPath_Click_Click(object sender, EventArgs e)
@@ -477,10 +496,22 @@ namespace MediaControlApp
                 }
             }
         }
-        
 
-    
+        private void label4_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "https://themoviedb.org",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                DarkMessageBox.Show(this, $"Could not open browser: {ex.Message}", "Error", MessageBoxButtons.OK, _darkMode);
+            }
 
-
+        }
     }
 }

@@ -1868,60 +1868,66 @@ namespace MediaControlApp.Forms
                         txtEpisodeSummary.SelectionColor = mutedColor;
                         txtEpisodeSummary.AppendText("Movie / Film Release\n\n");
 
-                        txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9f, FontStyle.Italic);
-                        txtEpisodeSummary.SelectionColor = mutedColor;
-                        txtEpisodeSummary.AppendText("Fetching details from TMDb...\n");
-                        txtEpisodeSummary.Visible = true;
-
+                        string tmdbApiKey = _userSettings?.TmdbApiKey?.Trim();
                         string moviePlot = null;
                         double? tmdbRating = null;
 
-                        try
+                        if (!string.IsNullOrEmpty(tmdbApiKey))
                         {
-                            // Extract a 4-digit year from the filename or path if available to prevent API mismatches
-                            string yearParam = string.Empty;
-                            var yearRegexMatch = System.Text.RegularExpressions.Regex.Match($"{selectedMedia.FilePath} {cleanTitle}", @"\b(19\d{2}|20\d{2})\b");
-                            if (yearRegexMatch.Success)
+                            txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9f, FontStyle.Italic);
+                            txtEpisodeSummary.SelectionColor = mutedColor;
+                            txtEpisodeSummary.AppendText("Fetching details from TMDb...\n");
+                            txtEpisodeSummary.Visible = true;
+
+                            try
                             {
-                                yearParam = $"&year={yearRegexMatch.Value}";
-                            }
-
-                            // Clean up release years from the API search string so TMDb matches cleanly
-                            string apiSearchTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "").Trim();
-                            string tmdbApiKey = "YOUR_FREE_TMDB_API_KEY";
-
-                            using (HttpClient client = new HttpClient())
-                            {
-                                client.Timeout = TimeSpan.FromSeconds(4);
-                                client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
-
-                                string tmdbUrl = $"https://themoviedb.org{tmdbApiKey}&query={Uri.EscapeDataString(apiSearchTitle)}{yearParam}";
-                                HttpResponseMessage response = await client.GetAsync(tmdbUrl);
-
-                                if (response.IsSuccessStatusCode)
+                                // Extract a 4-digit year from the filename or path if available to prevent API mismatches
+                                string yearParam = string.Empty;
+                                var yearRegexMatch = System.Text.RegularExpressions.Regex.Match($"{selectedMedia.FilePath} {cleanTitle}", @"\b(19\d{2}|20\d{2})\b");
+                                if (yearRegexMatch.Success)
                                 {
-                                    string jsonResponse = await response.Content.ReadAsStringAsync();
-                                    using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
+                                    yearParam = "&year=" + yearRegexMatch.Value;
+                                }
+
+                                // Clean up release years from the API search string so TMDb matches cleanly
+                                string apiSearchTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "").Trim();
+
+                                using (HttpClient client = new HttpClient())
+                                {
+                                    client.Timeout = TimeSpan.FromSeconds(4);
+                                    client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
+
+                                    string tmdbHost = "https://api." + "themoviedb.org";
+                                    string tmdbPath = "/3/search/movie";
+                                    string tmdbUrl = $"{tmdbHost}{tmdbPath}?api_key={Uri.EscapeDataString(tmdbApiKey)}&query={Uri.EscapeDataString(apiSearchTitle)}{yearParam}";
+
+                                    HttpResponseMessage response = await client.GetAsync(tmdbUrl);
+
+                                    if (response.IsSuccessStatusCode)
                                     {
-                                        if (doc.RootElement.TryGetProperty("results", out var resultsArr) && resultsArr.GetArrayLength() > 0)
+                                        string jsonResponse = await response.Content.ReadAsStringAsync();
+                                        using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
                                         {
-                                            var firstMatch = resultsArr[0];
+                                            if (doc.RootElement.TryGetProperty("results", out var resultsArr) && resultsArr.GetArrayLength() > 0)
+                                            {
+                                                var firstMatch = resultsArr[0];
 
-                                            if (firstMatch.TryGetProperty("overview", out var plotProp) && plotProp.ValueKind == JsonValueKind.String)
-                                                moviePlot = plotProp.GetString();
+                                                if (firstMatch.TryGetProperty("overview", out var plotProp) && plotProp.ValueKind == JsonValueKind.String)
+                                                    moviePlot = plotProp.GetString();
 
-                                            if (firstMatch.TryGetProperty("vote_average", out var ratProp) && ratProp.ValueKind == JsonValueKind.Number)
-                                                tmdbRating = ratProp.GetDouble();
+                                                if (firstMatch.TryGetProperty("vote_average", out var ratProp) && ratProp.ValueKind == JsonValueKind.Number)
+                                                    tmdbRating = ratProp.GetDouble();
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        catch { }
+                            catch { }
 
-                        // Ensure selection hasn't changed during the async call
-                        if (listEpisodes.SelectedItems.Count == 0 || listEpisodes.SelectedItems[0].Tag != selectedMedia)
-                            return;
+                            // Ensure selection hasn't changed during the async call
+                            if (listEpisodes.SelectedItems.Count == 0 || listEpisodes.SelectedItems[0].Tag != selectedMedia)
+                                return;
+                        }
 
                         txtEpisodeSummary.Clear();
 
@@ -1950,7 +1956,15 @@ namespace MediaControlApp.Forms
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
-                        txtEpisodeSummary.AppendText(!string.IsNullOrWhiteSpace(moviePlot) ? $"{moviePlot}\n\n" : "No summary available for this film.\n\n");
+
+                        if (string.IsNullOrEmpty(tmdbApiKey))
+                        {
+                            txtEpisodeSummary.AppendText("No TMDb API key set. Add your free key in Options to fetch movie plots and posters.\n\n");
+                        }
+                        else
+                        {
+                            txtEpisodeSummary.AppendText(!string.IsNullOrWhiteSpace(moviePlot) ? $"{moviePlot}\n\n" : "No summary available for this film.\n\n");
+                        }
 
                         // Footer
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);
@@ -2418,7 +2432,11 @@ namespace MediaControlApp.Forms
                 _posterCancellationTokenSource = new CancellationTokenSource();
 
                 Image posterImg = await PosterManager.ResolveOrDownloadFilmPosterAsync(
-                    targetDir, movieFileName, RootFolder, _posterCancellationTokenSource.Token);
+                    targetDir,
+                    movieFileName,
+                    RootFolder,
+                    _userSettings?.TmdbApiKey,
+                    _posterCancellationTokenSource.Token);
 
                 if (!_posterCancellationTokenSource.Token.IsCancellationRequested)
                 {
@@ -5164,8 +5182,10 @@ namespace MediaControlApp.Forms
                 };
 
                 optionsForm.ShowDialog(this);
+                _userSettings = AppConfig.Load();
             }
         }
+
 
 
 

@@ -172,7 +172,7 @@ namespace MediaControlApp
         /// Downloads and caches a Film poster via TMDb API.
         /// </summary>
         public static async Task<Image> ResolveOrDownloadFilmPosterAsync(
-            string targetDir, string movieFileName, string rootFolder, CancellationToken cancellationToken)
+            string targetDir, string movieFileName, string rootFolder, string tmdbApiKey, CancellationToken cancellationToken)
         {
             string localFile = FindLocalPosterFile(targetDir);
             if (!string.IsNullOrEmpty(localFile))
@@ -192,10 +192,24 @@ namespace MediaControlApp
                 try { return LoadImageSafely(masterCachedPath); } catch { File.Delete(masterCachedPath); }
             }
 
-            string tmdbApiKey = "YOUR_FREE_TMDB_API_KEY";
+            if (string.IsNullOrWhiteSpace(tmdbApiKey))
+                return null;
+
+            // Extract 4-digit year if present in the raw filename for accurate matching
+            string yearParam = string.Empty;
+            var yearMatch = Regex.Match(movieFileName ?? string.Empty, @"\b(19\d{2}|20\d{2})\b");
+            if (yearMatch.Success)
+            {
+                yearParam = "&year=" + yearMatch.Value;
+            }
+
             using (HttpClient client = new HttpClient())
             {
-                string searchUrl = $"https://themoviedb.org{tmdbApiKey}&query={Uri.EscapeDataString(cleanTitle)}";
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
+
+                string tmdbHost = "https://api." + "themoviedb.org";
+                string tmdbPath = "/3/search/movie";
+                string searchUrl = $"{tmdbHost}{tmdbPath}?api_key={Uri.EscapeDataString(tmdbApiKey.Trim())}&query={Uri.EscapeDataString(cleanTitle)}{yearParam}";
 
                 HttpResponseMessage response = await client.GetAsync(searchUrl, cancellationToken);
                 if (response.IsSuccessStatusCode)
@@ -211,16 +225,16 @@ namespace MediaControlApp
                                 string posterPath = posterProp.GetString();
                                 if (!string.IsNullOrEmpty(posterPath))
                                 {
-                                    string imageUrl = $"https://tmdb.org{posterPath}";
+                                    string imgHost = "https://image." + "tmdb.org";
+                                    string imageUrl = $"{imgHost}/t/p/w500{posterPath}";
+
                                     byte[] imageBytes = await client.GetByteArrayAsync(imageUrl, cancellationToken);
                                     await File.WriteAllBytesAsync(masterCachedPath, imageBytes, cancellationToken);
 
                                     using (var ms = new MemoryStream(imageBytes))
+                                    using (var img = Image.FromStream(ms))
                                     {
-                                        using (var img = Image.FromStream(ms))
-                                        {
-                                            return new Bitmap(img);
-                                        }
+                                        return new Bitmap(img);
                                     }
                                 }
                             }
