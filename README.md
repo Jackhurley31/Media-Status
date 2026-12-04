@@ -16,6 +16,18 @@ Drop the `.exe` inside your media folder and run it to build your library and st
 
 ---
 
+🔑 API Keys
+
+TV show metadata works out of the box using the TVMaze API.
+
+Film metadata and poster artwork require a free TMDb API key. Users can obtain their own free key from TMDb and configure it within Options → TMDb API Key.
+(Or click the (https://www.themoviedb.org/)
+
+Media Status does not include or distribute TMDb API keys.
+
+
+
+
 ## ☕ Support the Developer
 
 If you find **Media Status** useful and want to support ongoing development, consider buying me a tea!
