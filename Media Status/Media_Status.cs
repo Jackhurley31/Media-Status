@@ -1947,7 +1947,10 @@ namespace MediaControlApp.Forms
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
-                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0 ? $"{tmdbRating.Value:F1} / 10\n\n" : "N/A\n\n");
+                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0? $"{tmdbRating.Value:F1} / 10\nSource: TMDb\n\n" : "N/A\nSource: TMDb\n\n");
+
+
+
 
                         // Plot Summary
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
@@ -2063,7 +2066,9 @@ namespace MediaControlApp.Forms
 
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                     txtEpisodeSummary.SelectionColor = textColor;
-                    txtEpisodeSummary.AppendText(episodeRating.HasValue ? $"{episodeRating.Value} / 10\n\n" : "N/A\n\n");
+                    txtEpisodeSummary.AppendText(episodeRating.HasValue  ? $"{episodeRating.Value:F1} / 10\nSource: TVMaze\n\n" : "N/A\nSource: TVMaze\n\n");
+
+
 
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
                     txtEpisodeSummary.SelectionColor = mutedColor;
@@ -3437,6 +3442,9 @@ namespace MediaControlApp.Forms
 
         private void ApplyDarkMode(bool enabled)
         {
+
+
+
             Color back = enabled ? Color.FromArgb(30, 30, 30) : SystemColors.Control;
             Color text = enabled ? Color.White : Color.Black;
 
@@ -3469,7 +3477,14 @@ namespace MediaControlApp.Forms
             }
 
 
-            // Pass 32 to match your 32px high buttons
+  
+
+
+            ApplyButtonStyle(BtnCheckTVMAZE, Color.FromArgb(60, 64, 67), Color.DeepSkyBlue); // DeepSkyBlue (Blends nicely with dark forms)
+            ApplyButtonStyle(BtnCheckIMDb, Color.FromArgb(60, 64, 67), Color.Gold); // Gold (Blends nicely with dark forms)
+
+
+
             ApplyTextBoxStyle(txtSearch, Color.FromArgb(60, 64, 67), Color.White, 32);
 
             ApplyButtonStyle(OpenFileLocation, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)

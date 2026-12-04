@@ -54,11 +54,14 @@ namespace MediaControlApp.Forms
             GroupBox groupBox1;
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
             tableLayoutPanel1 = new TableLayoutPanel();
+            label4 = new Label();
             lblCurrentUser = new Label();
             version = new Label();
             lbl_External_Links = new Label();
             BtnCheckTVMAZE = new Button();
             BtnCheckIMDb = new Button();
+            label3 = new Label();
+            label2 = new Label();
             splitMain = new SplitContainer();
             splitContainer1 = new SplitContainer();
             picPoster = new PictureBox();
@@ -130,9 +133,9 @@ namespace MediaControlApp.Forms
             groupBox1.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             groupBox1.Controls.Add(tableLayoutPanel1);
             groupBox1.Dock = DockStyle.Bottom;
-            groupBox1.Location = new Point(0, 416);
+            groupBox1.Location = new Point(0, 388);
             groupBox1.Name = "groupBox1";
-            groupBox1.Size = new Size(327, 109);
+            groupBox1.Size = new Size(327, 137);
             groupBox1.TabIndex = 8;
             groupBox1.TabStop = false;
             // 
@@ -145,28 +148,45 @@ namespace MediaControlApp.Forms
             tableLayoutPanel1.ColumnCount = 2;
             tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle());
             tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle());
+            tableLayoutPanel1.Controls.Add(label4, 1, 1);
             tableLayoutPanel1.Controls.Add(lblCurrentUser, 1, 0);
             tableLayoutPanel1.Controls.Add(version, 0, 0);
             tableLayoutPanel1.Controls.Add(lbl_External_Links, 0, 1);
             tableLayoutPanel1.Controls.Add(BtnCheckTVMAZE, 0, 2);
             tableLayoutPanel1.Controls.Add(BtnCheckIMDb, 0, 3);
+            tableLayoutPanel1.Controls.Add(label3, 1, 2);
+            tableLayoutPanel1.Controls.Add(label2, 1, 3);
             tableLayoutPanel1.Dock = DockStyle.Fill;
             tableLayoutPanel1.ForeColor = Color.Black;
             tableLayoutPanel1.Location = new Point(3, 19);
             tableLayoutPanel1.Name = "tableLayoutPanel1";
-            tableLayoutPanel1.RowCount = 4;
+            tableLayoutPanel1.RowCount = 6;
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
             tableLayoutPanel1.RowStyles.Add(new RowStyle());
-            tableLayoutPanel1.Size = new Size(321, 87);
+            tableLayoutPanel1.RowStyles.Add(new RowStyle());
+            tableLayoutPanel1.RowStyles.Add(new RowStyle());
+            tableLayoutPanel1.Size = new Size(321, 115);
             tableLayoutPanel1.TabIndex = 9;
+            // 
+            // label4
+            // 
+            label4.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            label4.AutoSize = true;
+            label4.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            label4.Location = new Point(139, 17);
+            label4.Name = "label4";
+            label4.RightToLeft = RightToLeft.No;
+            label4.Size = new Size(110, 15);
+            label4.TabIndex = 12;
+            label4.Text = "Metadata Sources:";
             // 
             // lblCurrentUser
             // 
             lblCurrentUser.AutoSize = true;
             lblCurrentUser.BackColor = Color.Transparent;
-            lblCurrentUser.Location = new Point(128, 1);
+            lblCurrentUser.Location = new Point(139, 1);
             lblCurrentUser.Name = "lblCurrentUser";
             lblCurrentUser.Size = new Size(70, 15);
             lblCurrentUser.TabIndex = 7;
@@ -196,18 +216,20 @@ namespace MediaControlApp.Forms
             // 
             BtnCheckTVMAZE.AutoSize = true;
             BtnCheckTVMAZE.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            BtnCheckTVMAZE.BackgroundImageLayout = ImageLayout.Center;
+            BtnCheckTVMAZE.BackColor = SystemColors.Control;
             BtnCheckTVMAZE.Cursor = Cursors.Hand;
-            BtnCheckTVMAZE.FlatStyle = FlatStyle.System;
+            BtnCheckTVMAZE.FlatStyle = FlatStyle.Flat;
             BtnCheckTVMAZE.Font = new Font("Arial", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            BtnCheckTVMAZE.ForeColor = SystemColors.ControlText;
             BtnCheckTVMAZE.Location = new Point(7, 36);
             BtnCheckTVMAZE.Margin = new Padding(6, 3, 6, 3);
-            BtnCheckTVMAZE.MaximumSize = new Size(115, 20);
+            BtnCheckTVMAZE.MinimumSize = new Size(120, 28);
             BtnCheckTVMAZE.Name = "BtnCheckTVMAZE";
             BtnCheckTVMAZE.Padding = new Padding(6, 3, 6, 3);
-            BtnCheckTVMAZE.Size = new Size(111, 20);
+            BtnCheckTVMAZE.Size = new Size(122, 33);
             BtnCheckTVMAZE.TabIndex = 5;
-            BtnCheckTVMAZE.Text = "View TVMAZE";
+            BtnCheckTVMAZE.Text = "Search TVMAZE";
+            BtnCheckTVMAZE.UseVisualStyleBackColor = false;
             BtnCheckTVMAZE.Click += BtnCheckTVMAZE_Click;
             // 
             // BtnCheckIMDb
@@ -216,17 +238,41 @@ namespace MediaControlApp.Forms
             BtnCheckIMDb.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             BtnCheckIMDb.BackgroundImageLayout = ImageLayout.Center;
             BtnCheckIMDb.Cursor = Cursors.Hand;
-            BtnCheckIMDb.FlatStyle = FlatStyle.System;
+            BtnCheckIMDb.FlatStyle = FlatStyle.Flat;
             BtnCheckIMDb.Font = new Font("Arial", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            BtnCheckIMDb.Location = new Point(7, 63);
+            BtnCheckIMDb.Location = new Point(7, 76);
             BtnCheckIMDb.Margin = new Padding(6, 3, 6, 3);
-            BtnCheckIMDb.MaximumSize = new Size(115, 20);
+            BtnCheckIMDb.MinimumSize = new Size(120, 28);
             BtnCheckIMDb.Name = "BtnCheckIMDb";
             BtnCheckIMDb.Padding = new Padding(6, 3, 6, 3);
-            BtnCheckIMDb.Size = new Size(92, 20);
+            BtnCheckIMDb.Size = new Size(120, 33);
             BtnCheckIMDb.TabIndex = 4;
-            BtnCheckIMDb.Text = "View IMDb";
+            BtnCheckIMDb.Text = "Search IMDb";
             BtnCheckIMDb.Click += BtnCheckIMDb_Click;
+            // 
+            // label3
+            // 
+            label3.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            label3.AutoSize = true;
+            label3.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            label3.Location = new Point(139, 42);
+            label3.Name = "label3";
+            label3.RightToLeft = RightToLeft.No;
+            label3.Size = new Size(117, 30);
+            label3.TabIndex = 11;
+            label3.Text = "\r\nTVMaze (TV Shows)\r\n";
+            // 
+            // label2
+            // 
+            label2.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            label2.AutoSize = true;
+            label2.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            label2.Location = new Point(139, 97);
+            label2.Name = "label2";
+            label2.RightToLeft = RightToLeft.No;
+            label2.Size = new Size(80, 15);
+            label2.TabIndex = 10;
+            label2.Text = "TMDb (Films)";
             // 
             // splitMain
             // 
@@ -291,7 +337,7 @@ namespace MediaControlApp.Forms
             treeShows.HideSelection = false;
             treeShows.Location = new Point(0, 0);
             treeShows.Name = "treeShows";
-            treeShows.Size = new Size(327, 416);
+            treeShows.Size = new Size(327, 388);
             treeShows.TabIndex = 0;
             treeShows.AfterSelect += treeShows_AfterSelect;
             // 
@@ -787,5 +833,8 @@ namespace MediaControlApp.Forms
         private Label lblCurrentUser;
         private Button BtnCheckTVMAZE;
         private Label lbl_External_Links;
+        private Label label2;
+        private Label label3;
+        private Label label4;
     }
 }
