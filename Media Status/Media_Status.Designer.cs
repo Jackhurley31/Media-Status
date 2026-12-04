@@ -95,7 +95,7 @@ namespace MediaControlApp.Forms
             lblStatus = new Label();
             btnRandomPick = new Button();
             BtnAutoRename = new Button();
-            btnSupport = new Button();
+            btnAbout = new Button();
             gbActions = new GroupBox();
             flowActionsInner = new FlowLayoutPanel();
             gb_action_setting2 = new GroupBox();
@@ -558,7 +558,7 @@ namespace MediaControlApp.Forms
             flowLayoutPanel1.Controls.Add(lblStatus);
             flowLayoutPanel1.Controls.Add(btnRandomPick);
             flowLayoutPanel1.Controls.Add(BtnAutoRename);
-            flowLayoutPanel1.Controls.Add(btnSupport);
+            flowLayoutPanel1.Controls.Add(btnAbout);
             flowLayoutPanel1.Dock = DockStyle.Fill;
             flowLayoutPanel1.Location = new Point(3, 40);
             flowLayoutPanel1.Name = "flowLayoutPanel1";
@@ -653,16 +653,16 @@ namespace MediaControlApp.Forms
             BtnAutoRename.UseVisualStyleBackColor = true;
             BtnAutoRename.Click += BtnAutoRename_Click;
             // 
-            // btnSupport
+            // btnAbout
             // 
-            btnSupport.AutoSize = true;
-            btnSupport.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnSupport.Location = new Point(209, 34);
-            btnSupport.Name = "btnSupport";
-            btnSupport.Size = new Size(145, 25);
-            btnSupport.TabIndex = 5;
-            btnSupport.Text = "Support (buy me a tea)";
-            btnSupport.Click += btnSupport_Click;
+            btnAbout.AutoSize = true;
+            btnAbout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnAbout.Location = new Point(209, 34);
+            btnAbout.Name = "btnAbout";
+            btnAbout.Size = new Size(50, 25);
+            btnAbout.TabIndex = 7;
+            btnAbout.Text = "About";
+            btnAbout.Click += btnAbout_Click;
             // 
             // gbActions
             // 
@@ -822,7 +822,6 @@ namespace MediaControlApp.Forms
         private SplitContainer splitContainer1;
         private Button BtnAutoRename;
         private Button BtnSwitchUser;
-        private Button btnSupport;
         private GroupBox gb_action_setting1;
         private GroupBox gb_action_setting2;
         private RichTextBox txtEpisodeSummary;
@@ -836,5 +835,6 @@ namespace MediaControlApp.Forms
         private Label label2;
         private Label label3;
         private Label label4;
+        private Button btnAbout;
     }
 }

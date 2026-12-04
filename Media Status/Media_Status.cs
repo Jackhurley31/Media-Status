@@ -162,11 +162,11 @@ namespace MediaControlApp.Forms
             // Inside MainForm() constructor:
             menu.Items.Add("Auto-Fix Episode Names (Web API)", null, BtnAutoRename_Click);
 
-    
-                menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add("Overwrite Poster Cache...", null, OverwritePosterCache_Click);
-                menu.Items.Add("Add Custom Poster & Folder...", null, AddCustomPosterAndFolder_Click);
-          
+
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Overwrite Poster Cache...", null, OverwritePosterCache_Click);
+            menu.Items.Add("Add Custom Poster & Folder...", null, AddCustomPosterAndFolder_Click);
+
 
 
 
@@ -1117,7 +1117,8 @@ namespace MediaControlApp.Forms
 
                 // Check TV shows for continue state
                 var tvShowGroups = tvItems.GroupBy(i => i.CachedSeriesName);
-                var filmGroups = filmItems.GroupBy(f => {
+                var filmGroups = filmItems.GroupBy(f =>
+                {
                     string name = f.CachedSeriesName;
                     if (string.IsNullOrWhiteSpace(name) || name.Equals("Films", StringComparison.OrdinalIgnoreCase) || name.Equals("Film", StringComparison.OrdinalIgnoreCase))
                     {
@@ -1947,7 +1948,7 @@ namespace MediaControlApp.Forms
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
-                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0? $"{tmdbRating.Value:F1} / 10\nSource: TMDb\n\n" : "N/A\nSource: TMDb\n\n");
+                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0 ? $"{tmdbRating.Value:F1} / 10\nSource: TMDb\n\n" : "N/A\nSource: TMDb\n\n");
 
 
 
@@ -2066,7 +2067,7 @@ namespace MediaControlApp.Forms
 
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                     txtEpisodeSummary.SelectionColor = textColor;
-                    txtEpisodeSummary.AppendText(episodeRating.HasValue  ? $"{episodeRating.Value:F1} / 10\nSource: TVMaze\n\n" : "N/A\nSource: TVMaze\n\n");
+                    txtEpisodeSummary.AppendText(episodeRating.HasValue ? $"{episodeRating.Value:F1} / 10\nSource: TVMaze\n\n" : "N/A\nSource: TVMaze\n\n");
 
 
 
@@ -3477,7 +3478,7 @@ namespace MediaControlApp.Forms
             }
 
 
-  
+
 
 
             ApplyButtonStyle(BtnCheckTVMAZE, Color.FromArgb(60, 64, 67), Color.DeepSkyBlue); // DeepSkyBlue (Blends nicely with dark forms)
@@ -3495,7 +3496,7 @@ namespace MediaControlApp.Forms
             ApplyButtonStyle(btnRefresh, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(btnOrganiz, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(BtnAutoRename, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
-            ApplyButtonStyle(btnSupport, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
+            ApplyButtonStyle(btnAbout, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
 
 
 
@@ -3719,118 +3720,118 @@ namespace MediaControlApp.Forms
 
 
 
-      private async void BtnFavourite_Click(object sender, EventArgs e)
-{
-    if (_isFavouriting) return;
-
-    List<MediaItem> itemsToToggle = new();
-    bool isEpisodeSelection = false;
-
-    // 1. Cache the currently selected node's text so we can re-select it after the tree rebuilds
-    string previouslySelectedNodeText = treeShows.SelectedNode?.Text;
-
-    bool isFromTreeContextMenu = sender is ToolStripMenuItem menuItem && menuItem.Owner == treeShows.ContextMenuStrip;
-
-    if (!isFromTreeContextMenu && listEpisodes.SelectedItems.Count > 0)
-    {
-        isEpisodeSelection = true;
-        foreach (ListViewItem li in listEpisodes.SelectedItems)
+        private async void BtnFavourite_Click(object sender, EventArgs e)
         {
-            if (li.Tag is MediaItem ep) itemsToToggle.Add(ep);
-        }
-    }
-    else if (treeShows.SelectedNode != null)
-    {
-        itemsToToggle = GetItemsFromNode(treeShows.SelectedNode);
-    }
+            if (_isFavouriting) return;
 
-    if (itemsToToggle.Count == 0) return;
+            List<MediaItem> itemsToToggle = new();
+            bool isEpisodeSelection = false;
 
-    _isFavouriting = true;
+            // 1. Cache the currently selected node's text so we can re-select it after the tree rebuilds
+            string previouslySelectedNodeText = treeShows.SelectedNode?.Text;
 
-    string originalText = BtnFavourite.Text;
-    bool isDarkMode = BtnFavourite.BackColor.GetBrightness() < 0.5f;
+            bool isFromTreeContextMenu = sender is ToolStripMenuItem menuItem && menuItem.Owner == treeShows.ContextMenuStrip;
 
-    this.Cursor = Cursors.WaitCursor;
-    BtnFavourite.Text = "Updating...";
-    BtnFavourite.ForeColor = isDarkMode ? Color.LightCyan : Color.DarkBlue;
-
-    try
-    {
-        foreach (var ep in itemsToToggle)
-        {
-            ep.FavouriteByUser ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        }
-
-        bool anyAreFavs = itemsToToggle.Any(i =>
-            i.FavouriteByUser.TryGetValue(AppConfig.CurrentUser, out bool isFav) && isFav);
-
-        bool newFavState = !anyAreFavs;
-
-        foreach (var ep in itemsToToggle)
-        {
-            ep.FavouriteByUser[AppConfig.CurrentUser] = newFavState;
-        }
-
-        // 2. INSTANT LOCAL SAVE & AWAITED NAS MERGE
-        MediaCache.SaveLocal(items);
-        await Task.Run(() => SaveAndMergeState());
-
-        // 3. Rebuild the tree UI
-        BuildShowTree();
-
-        // 4. Restore the tree node selection using the cached text
-        if (!string.IsNullOrEmpty(previouslySelectedNodeText))
-        {
-            foreach (TreeNode node in treeShows.Nodes)
+            if (!isFromTreeContextMenu && listEpisodes.SelectedItems.Count > 0)
             {
-                if (node.Text.Equals(previouslySelectedNodeText, StringComparison.OrdinalIgnoreCase))
+                isEpisodeSelection = true;
+                foreach (ListViewItem li in listEpisodes.SelectedItems)
                 {
-                    treeShows.SelectedNode = node;
-                    break;
+                    if (li.Tag is MediaItem ep) itemsToToggle.Add(ep);
                 }
-                foreach (TreeNode child in node.Nodes)
+            }
+            else if (treeShows.SelectedNode != null)
+            {
+                itemsToToggle = GetItemsFromNode(treeShows.SelectedNode);
+            }
+
+            if (itemsToToggle.Count == 0) return;
+
+            _isFavouriting = true;
+
+            string originalText = BtnFavourite.Text;
+            bool isDarkMode = BtnFavourite.BackColor.GetBrightness() < 0.5f;
+
+            this.Cursor = Cursors.WaitCursor;
+            BtnFavourite.Text = "Updating...";
+            BtnFavourite.ForeColor = isDarkMode ? Color.LightCyan : Color.DarkBlue;
+
+            try
+            {
+                foreach (var ep in itemsToToggle)
                 {
-                    if (child.Text.Equals(previouslySelectedNodeText, StringComparison.OrdinalIgnoreCase))
+                    ep.FavouriteByUser ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                }
+
+                bool anyAreFavs = itemsToToggle.Any(i =>
+                    i.FavouriteByUser.TryGetValue(AppConfig.CurrentUser, out bool isFav) && isFav);
+
+                bool newFavState = !anyAreFavs;
+
+                foreach (var ep in itemsToToggle)
+                {
+                    ep.FavouriteByUser[AppConfig.CurrentUser] = newFavState;
+                }
+
+                // 2. INSTANT LOCAL SAVE & AWAITED NAS MERGE
+                MediaCache.SaveLocal(items);
+                await Task.Run(() => SaveAndMergeState());
+
+                // 3. Rebuild the tree UI
+                BuildShowTree();
+
+                // 4. Restore the tree node selection using the cached text
+                if (!string.IsNullOrEmpty(previouslySelectedNodeText))
+                {
+                    foreach (TreeNode node in treeShows.Nodes)
                     {
-                        treeShows.SelectedNode = child;
-                        break;
+                        if (node.Text.Equals(previouslySelectedNodeText, StringComparison.OrdinalIgnoreCase))
+                        {
+                            treeShows.SelectedNode = node;
+                            break;
+                        }
+                        foreach (TreeNode child in node.Nodes)
+                        {
+                            if (child.Text.Equals(previouslySelectedNodeText, StringComparison.OrdinalIgnoreCase))
+                            {
+                                treeShows.SelectedNode = child;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (treeShows.SelectedNode?.Tag is List<MediaItem> activeSeasonItems)
+                {
+                    currentEpisodes = activeSeasonItems;
+                    LoadEpisodes(currentEpisodes);
+                }
+                else if (isEpisodeSelection)
+                {
+                    LoadEpisodes(currentEpisodes);
+                }
+
+                if (isEpisodeSelection)
+                {
+                    foreach (ListViewItem li in listEpisodes.Items)
+                    {
+                        if (li.Tag is MediaItem ep && itemsToToggle.Contains(ep))
+                        {
+                            li.Selected = true;
+                            li.Focused = true;
+                        }
                     }
                 }
             }
-        }
-
-        if (treeShows.SelectedNode?.Tag is List<MediaItem> activeSeasonItems)
-        {
-            currentEpisodes = activeSeasonItems;
-            LoadEpisodes(currentEpisodes);
-        }
-        else if (isEpisodeSelection)
-        {
-            LoadEpisodes(currentEpisodes);
-        }
-
-        if (isEpisodeSelection)
-        {
-            foreach (ListViewItem li in listEpisodes.Items)
+            finally
             {
-                if (li.Tag is MediaItem ep && itemsToToggle.Contains(ep))
-                {
-                    li.Selected = true;
-                    li.Focused = true;
-                }
+                this.Cursor = Cursors.Default;
+                BtnFavourite.Text = originalText;
+                isDarkMode = BtnFavourite.BackColor.GetBrightness() < 0.5f;
+                BtnFavourite.ForeColor = isDarkMode ? Color.White : Color.Black;
+                _isFavouriting = false;
             }
         }
-    }
-    finally
-    {
-        this.Cursor = Cursors.Default;
-        BtnFavourite.Text = originalText;
-        isDarkMode = BtnFavourite.BackColor.GetBrightness() < 0.5f;
-        BtnFavourite.ForeColor = isDarkMode ? Color.White : Color.Black;
-        _isFavouriting = false;
-    }
-}
 
 
 
@@ -4361,7 +4362,7 @@ namespace MediaControlApp.Forms
 
                             // 3. Fallback for short clips or edge cases where VLC exited cleanly via --play-and-exit
                             // If the user didn't hit stop, and it ran for a decent amount of time relative to the last known position
-                            if (!finishedNaturally &  ep.Duration > TimeSpan.Zero && _currentVlcTime >= (ep.Duration.TotalSeconds * 0.75))
+                            if (!finishedNaturally & ep.Duration > TimeSpan.Zero && _currentVlcTime >= (ep.Duration.TotalSeconds * 0.75))
                             {
                                 finishedNaturally = true;
                             }
@@ -5470,7 +5471,7 @@ namespace MediaControlApp.Forms
 
 
 
-      
+
         private string CleanMediaTitle(string inputPathOrName)
         {
             if (string.IsNullOrWhiteSpace(inputPathOrName)) return string.Empty;
@@ -5864,27 +5865,7 @@ namespace MediaControlApp.Forms
 
         private void btnSupport_Click(object sender, EventArgs e)
         {
-            //Ko-fi username link
-            string url = "https://ko-fi.com/jackhurley";
-
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = url,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                DarkMessageBox.Show(
-                    this,
-                    $"Could not open browser: {ex.Message}",
-                    "Error",
-                    MessageBoxButtons.OK,
-                    darkMode
-                );
-            }
+         
         }
 
 
@@ -6090,9 +6071,13 @@ namespace MediaControlApp.Forms
             };
         }
 
-
-
-
+        private void btnAbout_Click(object sender, EventArgs e)
+        {
+            using (var frm = new AboutForm(darkMode))
+            {
+                frm.ShowDialog(this);
+            }
+        }
     }
 
 }

@@ -10,7 +10,7 @@
     <StartupObject>MediaControlApp.Program</StartupObject>
     <ApplicationIcon>Icon\Media Status_Icon.ico</ApplicationIcon>
     <Configurations>Debug;Release;Debugtest</Configurations>
-	<VersionPrefix>12.0</VersionPrefix>
+	<VersionPrefix>12.1</VersionPrefix>
   </PropertyGroup>
 
   <ItemGroup>
