@@ -155,6 +155,7 @@ namespace MediaControlApp.Forms
             menu.Items.Add("Open File Location", null, OpenFileLocation_Click);
             menu.Items.Add("Archive Show/Season", null, TreeArchive_Click); // Wire up TreeArchive_Click
             menu.Items.Add("Favourite Season", null, BtnFavourite_Click);
+            menu.Items.Add("Rewatch Show/Season", null, btnRewatch_Click);// Wire up TreeRewatch_Click
             menu.Items.Add("Delete Show/Season", null, btnDelete_Click);   // Wire up btnDelete_Click (or populate TreeDelete_Click)
 
             treeShows.ContextMenuStrip = menu;
@@ -1297,22 +1298,30 @@ namespace MediaControlApp.Forms
                         TreeNode filmFavoritesNode = new TreeNode("★ Favorites");
                         filmsNode.Nodes.Add(filmFavoritesNode);
 
-                        var favFilmsByYear = favoriteFilms
-                            .GroupBy(f => GetFilmYearGroup(f))
-                            .OrderByDescending(g => g.Key);
-
-                        foreach (var favYearGroup in favFilmsByYear)
+                        foreach (var favFilmGroup in favoriteFilms
+                            .GroupBy(f => GetFilmTitle(f))
+                            .OrderBy(g => g.Key))
                         {
-                            string yearLabel = favYearGroup.Key;
-                            TreeNode yearNode = filmFavoritesNode.Nodes.Add(yearLabel);
+                            var groupList = favFilmGroup.ToList();
+                            string filmTitle = favFilmGroup.Key;
 
-                            foreach (var favFilmGroup in favYearGroup.GroupBy(f => GetFilmTitle(f)).OrderBy(g => g.Key))
+                            if (filmTitle.Equals("Films", StringComparison.OrdinalIgnoreCase) ||
+                                filmTitle.Equals("Film", StringComparison.OrdinalIgnoreCase))
                             {
-                                var groupList = favFilmGroup.ToList();
-                                string filmTitle = favFilmGroup.Key;
+                                continue;
+                            }
 
-                                var filmNode = yearNode.Nodes.Add("★ " + filmTitle);
-                                filmNode.Tag = groupList;
+                            var filmNode = filmFavoritesNode.Nodes.Add("★ " + filmTitle);
+                            filmNode.Tag = groupList;
+
+                            if (groupList.All(f => f.IsWatched(AppConfig.CurrentUser)))
+                            {
+                                filmNode.ForeColor = darkMode ? Color.FromArgb(120, 220, 140) : Color.DarkGreen;
+                            }
+
+                            if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
+                            {
+                                nodeToSelect = filmNode;
                             }
                         }
                     }
@@ -1324,10 +1333,29 @@ namespace MediaControlApp.Forms
 
                     TreeNode watchedFilmsNode = null;
 
+                    TreeNode olderFilmsNode = null;
+
+                    int oldestVisibleYear = DateTime.Now.Year - 3;
+
                     foreach (var yearGroup in filmsByYear)
                     {
                         string yearLabel = yearGroup.Key;
-                        TreeNode yearNode = filmsNode.Nodes.Add(yearLabel);
+
+                        TreeNode yearNode;
+
+                        bool isOlderYear =
+                            int.TryParse(yearLabel, out int year) &&
+                            year < oldestVisibleYear;
+
+                        if (isOlderYear)
+                        {
+                            olderFilmsNode ??= filmsNode.Nodes.Add("Older...");
+                            yearNode = olderFilmsNode.Nodes.Add(yearLabel);
+                        }
+                        else
+                        {
+                            yearNode = filmsNode.Nodes.Add(yearLabel);
+                        }
 
                         // Renamed to mainFilmGroups to avoid any CS0136 conflict
                         var mainFilmGroups = yearGroup
@@ -1374,6 +1402,9 @@ namespace MediaControlApp.Forms
 
                                 var watchedFilmNode = watchedYearNode.Nodes.Add(nodeText);
                                 watchedFilmNode.Tag = groupList;
+                                watchedFilmNode.ForeColor = darkMode
+                                    ? Color.FromArgb(120, 220, 140)
+                                    : Color.DarkGreen;
                                 if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
                                     nodeToSelect = watchedFilmNode;
                             }
@@ -1410,6 +1441,14 @@ namespace MediaControlApp.Forms
                         filmsNode.Expand();
                     }
 
+
+                    if (olderFilmsNode != null && (expandedShows.Contains("Older...") || !string.IsNullOrWhiteSpace(cleanFilter)))
+                    {
+                        olderFilmsNode.Expand();
+                    }
+
+
+
                     if (watchedFilmsNode != null && (expandedShows.Contains("Watched") || !string.IsNullOrWhiteSpace(cleanFilter)))
                     {
                         watchedFilmsNode.Expand();
@@ -1419,10 +1458,28 @@ namespace MediaControlApp.Forms
                 // =========================================================================
                 // SECTION 5: Process TV Shows (Strictly TV/Series items with Seasons)
                 // =========================================================================
+                TreeNode showsRootNode = new TreeNode("Shows");
+                treeShows.Nodes.Add(showsRootNode);
+
+
+
+                TreeNode favouriteShowsNode = null;
+
+                bool hasFavouriteShows = tvItems.Any(i =>
+                    i.FavouriteByUser.GetValueOrDefault(AppConfig.CurrentUser));
+
+                if (hasFavouriteShows)
+                {
+                    favouriteShowsNode = new TreeNode("★ Favorites");
+                    showsRootNode.Nodes.Add(favouriteShowsNode);
+                }
+
+
+
+
                 var shows = tvItems
                     .GroupBy(i => i.CachedSeriesName)
-                    .OrderByDescending(g => g.Any(ep => ep.FavouriteByUser.GetValueOrDefault(AppConfig.CurrentUser)))
-                    .ThenBy(g => g.Key);
+                    .OrderBy(g => g.Key);
 
                 foreach (var show in shows)
                 {
@@ -1448,12 +1505,24 @@ namespace MediaControlApp.Forms
                         if (topWatchedNode == null)
                         {
                             topWatchedNode = new TreeNode("Watched");
-                            // Insert topWatchedNode at index 1 (or 0 if topContinueNode is null)
+
                             int insertIndex = topContinueNode != null ? 1 : 0;
                             treeShows.Nodes.Insert(insertIndex, topWatchedNode);
                         }
 
-                        showNode = topWatchedNode.Nodes.Add(showNodeText);
+                        TreeNode watchedShowsNode = topWatchedNode.Nodes
+                            .Cast<TreeNode>()
+                            .FirstOrDefault(n =>
+                                n.Text.Equals("Shows",
+                                    StringComparison.OrdinalIgnoreCase));
+
+                        if (watchedShowsNode == null)
+                        {
+                            watchedShowsNode = new TreeNode("Shows");
+                            topWatchedNode.Nodes.Add(watchedShowsNode);
+                        }
+
+                        showNode = watchedShowsNode.Nodes.Add(showNodeText);
                         showNode.Tag = allShowItems;
                     }
                     else if ((hasAnyWatchedOrProgress || firstEpNeedsFinishing) && topContinueNode != null)
@@ -1464,14 +1533,56 @@ namespace MediaControlApp.Forms
                     }
                     else
                     {
-                        // Unwatched shows stay at the main root level
-                        showNode = treeShows.Nodes.Add(showNodeText);
+                        // Unwatched shows go under Shows
+                        showNode = showsRootNode.Nodes.Add(showNodeText);
+                        showNode.Tag = allShowItems;
+
+
+
                         showNode.Tag = allShowItems;
                     }
 
                     var seasons = show
                         .GroupBy(i => i.CachedSeason)
                         .OrderBy(g => g.Key);
+
+
+                    // Add favourite shortcut node regardless of where the show lives
+                    if (isShowFav && favouriteShowsNode != null)
+                    {
+                        TreeNode favNode = favouriteShowsNode.Nodes.Add(showNodeText);
+                        favNode.Tag = allShowItems;
+
+                        if (isEntireShowWatched)
+                        {
+                            favNode.ForeColor = darkMode ? Color.LimeGreen : Color.DarkGreen;
+                        }
+
+                        foreach (var season in show
+                            .GroupBy(i => i.CachedSeason)
+                            .OrderBy(g => g.Key))
+                        {
+                            var seasonList = season.ToList();
+                            bool isSeasonFav = seasonList.Any(ep =>
+                                ep.FavouriteByUser.GetValueOrDefault(AppConfig.CurrentUser));
+                            bool isSeasonWatched = seasonList.Count > 0 &&
+                                seasonList.All(ep => ep.IsWatched(AppConfig.CurrentUser));
+
+                            string seasonLabel = "Season " + season.Key;
+                            string nodeText = isSeasonFav
+                                ? "★ " + seasonLabel
+                                : seasonLabel;
+
+                            var favSeasonNode = favNode.Nodes.Add(nodeText);
+                            favSeasonNode.Tag = seasonList;
+
+                            if (isSeasonWatched)
+                            {
+                                favSeasonNode.ForeColor = darkMode ? Color.LimeGreen : Color.DarkGreen;
+                            }
+                        }
+                    }
+
 
                     foreach (var season in seasons)
                     {
@@ -1517,14 +1628,27 @@ namespace MediaControlApp.Forms
                 // =========================================================================
                 // SECTION 6: Restore expanded folder states & selected node
                 // =========================================================================
-                if (topContinueNode != null && (expandedShows.Contains("Continue") || !string.IsNullOrWhiteSpace(cleanFilter)))
+
+                if (topContinueNode != null &&
+                    (expandedShows.Contains("Continue") ||
+                     !string.IsNullOrWhiteSpace(cleanFilter)))
                 {
                     topContinueNode.Expand();
                 }
 
-                if (topWatchedNode != null && (expandedShows.Contains("Watched") || !string.IsNullOrWhiteSpace(cleanFilter)))
+                if (topWatchedNode != null &&
+                    (expandedShows.Contains("Watched") ||
+                     !string.IsNullOrWhiteSpace(cleanFilter)))
                 {
                     topWatchedNode.Expand();
+                }
+
+                if (showsRootNode != null &&
+                    showsRootNode.Nodes.Count > 0 &&
+                    (expandedShows.Contains("Shows") ||
+                     !string.IsNullOrWhiteSpace(cleanFilter)))
+                {
+                    showsRootNode.Expand();
                 }
 
                 if (nodeToSelect != null)
@@ -1635,6 +1759,21 @@ namespace MediaControlApp.Forms
 
             string nodeText = e.Node.Text.Replace("★ ", "").Trim();
 
+            if (nodeText.Equals("Favorites",
+        StringComparison.OrdinalIgnoreCase))
+            {
+                _posterCancellationTokenSource?.Cancel();
+                picPoster.Image = null;
+
+                if (txtEpisodeSummary != null)
+                {
+                    txtEpisodeSummary.Clear();
+                    txtEpisodeSummary.Visible = false;
+                }
+
+                return;
+            }
+
             // 1. Check if this node belongs to a Film branch anywhere in its ancestry OR is a film item
             bool isFilmBranch = false;
             TreeNode checkNode = e.Node;
@@ -1674,15 +1813,26 @@ namespace MediaControlApp.Forms
                 string parentText =
                     currentNode.Parent.Text.Replace("★ ", "").Trim();
 
+                if (parentText.Equals("Favorites",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    currentNode = currentNode.Parent;
+                    continue;
+                }
+
+
                 if (parentText.Equals("Continue",
-                        StringComparison.OrdinalIgnoreCase) ||
-                    parentText.Equals("Watched",
-                        StringComparison.OrdinalIgnoreCase) ||
-                    parentText.Equals("Recently Added",
-                        StringComparison.OrdinalIgnoreCase) ||
-                    parentText.Equals("Older...",
-                        StringComparison.OrdinalIgnoreCase) ||
-                    IsVirtualFolder(parentText))
+        StringComparison.OrdinalIgnoreCase) ||
+    parentText.Equals("Watched",
+        StringComparison.OrdinalIgnoreCase) ||
+    parentText.Equals("Recently Added",
+        StringComparison.OrdinalIgnoreCase) ||
+    parentText.Equals("Older...",
+        StringComparison.OrdinalIgnoreCase) ||
+    parentText.Equals("Shows",
+        StringComparison.OrdinalIgnoreCase) ||
+    parentText.Equals("Films",
+        StringComparison.OrdinalIgnoreCase))
                 {
                     break;
                 }
@@ -1785,7 +1935,9 @@ namespace MediaControlApp.Forms
         "Recently added",
         "Films",
         "Film",
-        "Older..."
+        "Older...",
+        "Shows",
+        "Favorites"
     };
 
             if (virtualFolders.Any(v =>
@@ -2507,10 +2659,15 @@ namespace MediaControlApp.Forms
                                 localItem.FavouriteByUser ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                                 localItem.SavedPositionByUser ??= new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
-                                // Strictly additive watched protection (watched status is permanent once set)
-                                bool masterWatched = existingMasterItem.WatchedByUser.TryGetValue(currentUser, out var mw) && mw;
-                                bool localWatched = localItem.WatchedByUser.TryGetValue(currentUser, out var lw) && lw;
-                                existingMasterItem.WatchedByUser[currentUser] = masterWatched || localWatched;
+                                // Allow local watched state (including resets/un-marking for rewatches) to take priority
+                                if (localItem.WatchedByUser.TryGetValue(currentUser, out var localWatched))
+                                {
+                                    existingMasterItem.WatchedByUser[currentUser] = localWatched;
+                                }
+                                else if (!existingMasterItem.WatchedByUser.ContainsKey(currentUser))
+                                {
+                                    existingMasterItem.WatchedByUser[currentUser] = false;
+                                }
 
                                 // UPDATED: Allow local favorite state to take priority so toggling off (removing) works properly
                                 if (localItem.FavouriteByUser.TryGetValue(currentUser, out var localFavBool))
@@ -3490,6 +3647,7 @@ namespace MediaControlApp.Forms
 
             ApplyButtonStyle(OpenFileLocation, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(btnCollapseAll, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
+            ApplyButtonStyle(btnRewatch, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(btnRandomPick, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(btnoptions, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(BtnFavourite, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
@@ -5320,7 +5478,7 @@ namespace MediaControlApp.Forms
             string nodeText = node.Text.Replace("★ ", "").Trim();
             string[] restrictedHeaders = {
                 "Top", "Continue", "Watched", "Recently added", "Recently Added",
-                "Films", "Film", "Other"
+                "Films", "Film", "Other", "Shows"
             };
 
             bool isRestrictedHeader = Array.Exists(restrictedHeaders, r => r.Equals(nodeText, StringComparison.OrdinalIgnoreCase));
@@ -5865,7 +6023,7 @@ namespace MediaControlApp.Forms
 
         private void btnSupport_Click(object sender, EventArgs e)
         {
-         
+
         }
 
 
@@ -6076,6 +6234,69 @@ namespace MediaControlApp.Forms
             using (var frm = new AboutForm(darkMode))
             {
                 frm.ShowDialog(this);
+            }
+        }
+
+        private async void btnRewatch_Click(object sender, EventArgs e)
+        {
+            var node = treeShows.SelectedNode;
+            if (node == null) return;
+
+            List<MediaItem> itemsToReset = GetItemsFromNode(node)
+                .OrderBy(i => i.CachedSeason)
+                .ThenBy(i => i.CachedEpisode)
+                .ToList();
+
+            if (itemsToReset.Count == 0) return;
+
+            string currentUser = string.IsNullOrWhiteSpace(AppConfig.CurrentUser)
+                ? "Default"
+                : AppConfig.CurrentUser;
+
+            string label = node.Text.Replace("★ ", "").Trim();
+            var confirm = DarkMessageBox.Show(
+                this,
+                $"Reset watch progress for '{label}' and queue the first episode to finish?",
+                "Confirm Rewatch",
+                MessageBoxButtons.YesNo,
+                darkMode
+            );
+
+            if (confirm != DialogResult.Yes) return;
+
+            for (int idx = 0; idx < itemsToReset.Count; idx++)
+            {
+                var ep = itemsToReset[idx];
+                double initialPos = (idx == 0) ? 1 : 0; // 1s triggers "ToFinish" & Continue without skipping intro (> 5s threshold)
+
+                ep.WatchedByUser ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                ep.WatchedByUser[currentUser] = false;
+                ep.SetSavedPosition(currentUser, initialPos);
+
+                var masterItem = items.FirstOrDefault(i =>
+                    string.Equals(i.FilePath, ep.FilePath, StringComparison.OrdinalIgnoreCase));
+
+                if (masterItem != null)
+                {
+                    masterItem.WatchedByUser ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                    masterItem.WatchedByUser[currentUser] = false;
+                    masterItem.SetSavedPosition(currentUser, initialPos);
+                }
+            }
+
+            MediaCache.SaveLocal(items);
+            await SaveAndMergeState();
+
+            BuildShowTree();
+
+            if (treeShows.SelectedNode?.Tag is List<MediaItem> activeSeasonItems)
+            {
+                currentEpisodes = activeSeasonItems;
+                LoadEpisodes(currentEpisodes);
+            }
+            else if (currentEpisodes != null && currentEpisodes.Count > 0)
+            {
+                LoadEpisodes(currentEpisodes);
             }
         }
     }

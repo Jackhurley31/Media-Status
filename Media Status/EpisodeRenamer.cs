@@ -33,6 +33,20 @@ public static class EpisodeRenamer
         string targetName = string.Empty;
         bool isFilmSelection = false;
 
+        TreeNode current = treeShows.SelectedNode;
+
+        while (current != null)
+        {
+            if (current.Text.Replace("★ ", "").Trim()
+                .Equals("Films", StringComparison.OrdinalIgnoreCase))
+            {
+                isFilmSelection = true;
+                break;
+            }
+
+            current = current.Parent;
+        }
+
 
 
         bool IsMonthFolder(string text)
@@ -43,11 +57,18 @@ public static class EpisodeRenamer
                 RegexOptions.IgnoreCase);
         }
 
+        bool IsYearFolder(string text)
+        {
+            return Regex.IsMatch(
+                text,
+                @"^(19|20)\d{2}$");
+        }
+
 
 
         HashSet<string> categoryNodes = new(StringComparer.OrdinalIgnoreCase)
         {
-            "Watched", "Continue", "Recently Added", "Films", "TV Shows", "All Shows", "Favorites", "Other"
+            "Watched", "Continue", "Recently Added", "Films", "Shows", "TV Shows", "All Shows", "Favorites", "Other"
         };
 
         // 1. Determine if selection is a film
@@ -79,7 +100,9 @@ public static class EpisodeRenamer
             TreeNode selectedNode = treeShows.SelectedNode;
             string topNodeText = selectedNode.Text.Replace("★ ", "").Trim();
 
-            if (categoryNodes.Contains(topNodeText) && topNodeText != "Films")
+            if (categoryNodes.Contains(topNodeText) &&
+    topNodeText != "Films" &&
+    topNodeText != "Shows")
             {
                 DarkMessageBox.Show(parentForm, "Please select an actual show, season, or film folder to rename.", "Auto-Rename", MessageBoxButtons.OK, darkMode);
                 return;
@@ -101,10 +124,13 @@ public static class EpisodeRenamer
                 string cleanedText = curr.Text.Replace("★ ", "").Trim();
 
                 if (!categoryNodes.Contains(cleanedText) &&
-                    !IsMonthFolder(cleanedText))
+    !IsMonthFolder(cleanedText) &&
+    !IsYearFolder(cleanedText))
                 {
-                    if (curr.Parent == null || categoryNodes.Contains(curr.Parent.Text.Trim()) ||
-IsMonthFolder(curr.Parent.Text.Trim()))
+                    if (curr.Parent == null ||
+     categoryNodes.Contains(curr.Parent.Text.Trim()) ||
+     IsMonthFolder(curr.Parent.Text.Trim()) ||
+     IsYearFolder(curr.Parent.Text.Trim()))
                     {
                         targetName = cleanedText;
                         break;

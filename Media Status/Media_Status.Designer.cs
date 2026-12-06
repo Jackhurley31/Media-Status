@@ -94,6 +94,7 @@ namespace MediaControlApp.Forms
             btnOrganiz = new Button();
             lblStatus = new Label();
             btnRandomPick = new Button();
+            btnRewatch = new Button();
             BtnAutoRename = new Button();
             btnAbout = new Button();
             gbActions = new GroupBox();
@@ -467,6 +468,7 @@ namespace MediaControlApp.Forms
             flowLayoutPanel3.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             flowLayoutPanel3.Controls.Add(btnDelete);
             flowLayoutPanel3.Controls.Add(btnArchive);
+            flowLayoutPanel3.Controls.Add(btnRewatch);
             flowLayoutPanel3.Controls.Add(btnMarkWatched);
             flowLayoutPanel3.Controls.Add(btnResume);
             flowLayoutPanel3.Controls.Add(btnPlay);
@@ -503,7 +505,7 @@ namespace MediaControlApp.Forms
             // 
             btnMarkWatched.AutoSize = true;
             btnMarkWatched.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnMarkWatched.Location = new Point(128, 3);
+            btnMarkWatched.Location = new Point(236, 3);
             btnMarkWatched.Name = "btnMarkWatched";
             btnMarkWatched.Size = new Size(46, 25);
             btnMarkWatched.TabIndex = 2;
@@ -514,7 +516,7 @@ namespace MediaControlApp.Forms
             // 
             btnResume.AutoSize = true;
             btnResume.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnResume.Location = new Point(180, 3);
+            btnResume.Location = new Point(288, 3);
             btnResume.Name = "btnResume";
             btnResume.Size = new Size(64, 25);
             btnResume.TabIndex = 3;
@@ -528,7 +530,7 @@ namespace MediaControlApp.Forms
             // 
             btnPlay.AutoSize = true;
             btnPlay.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnPlay.Location = new Point(250, 3);
+            btnPlay.Location = new Point(358, 3);
             btnPlay.Name = "btnPlay";
             btnPlay.Size = new Size(41, 25);
             btnPlay.TabIndex = 4;
@@ -539,7 +541,7 @@ namespace MediaControlApp.Forms
             // 
             btnStop.AutoSize = true;
             btnStop.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnStop.Location = new Point(297, 3);
+            btnStop.Location = new Point(405, 3);
             btnStop.Name = "btnStop";
             btnStop.Size = new Size(43, 25);
             btnStop.TabIndex = 5;
@@ -642,6 +644,17 @@ namespace MediaControlApp.Forms
             btnRandomPick.TabIndex = 6;
             btnRandomPick.Text = "Random Pick";
             btnRandomPick.Click += btnRandomPick_Click;
+            // 
+            // btnRewatch
+            // 
+            btnRewatch.AutoSize = true;
+            btnRewatch.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnRewatch.Location = new Point(128, 3);
+            btnRewatch.Name = "btnRewatch";
+            btnRewatch.Size = new Size(102, 25);
+            btnRewatch.TabIndex = 8;
+            btnRewatch.Text = "Rewatch Show";
+            btnRewatch.Click += btnRewatch_Click;
             // 
             // BtnAutoRename
             // 
@@ -836,5 +849,6 @@ namespace MediaControlApp.Forms
         private Label label3;
         private Label label4;
         private Button btnAbout;
+        private Button btnRewatch;
     }
 }
