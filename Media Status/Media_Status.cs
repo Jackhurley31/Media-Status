@@ -169,6 +169,11 @@ namespace MediaControlApp.Forms
             menu.Items.Add("Add Custom Poster & Folder...", null, AddCustomPosterAndFolder_Click);
 
 
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Overwrite Text Summary Cache...", null, OverwriteTextSummaryCache_Click);
+            menu.Items.Add("Add Custom Text Summary && Folder...", null, AddCustomTextSummaryAndFolder_Click);
+
+
 
 
 
@@ -516,6 +521,240 @@ namespace MediaControlApp.Forms
             _pathRemapCache[path] = result;
             return result;
         }
+
+
+
+
+
+        private MediaItem GetSelectedTargetMediaItem()
+        {
+            if (listEpisodes.SelectedItems.Count > 0 && listEpisodes.SelectedItems[0].Tag is MediaItem listMedia)
+                return listMedia;
+
+            var node = treeShows.SelectedNode;
+            if (node == null) return null;
+
+            if (node.Tag is List<MediaItem> list && list.Any())
+                return list.FirstOrDefault();
+
+            if (node.Tag is MediaItem single)
+                return single;
+
+            string showName = node.Text.Replace("★ ", "").Trim();
+            return items.FirstOrDefault(i =>
+                string.Equals(i.CachedSeriesName, showName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void RefreshActiveSummaryDisplay()
+        {
+            if (listEpisodes.SelectedItems.Count > 0)
+            {
+                listEpisodes_SelectedIndexChanged(listEpisodes, EventArgs.Empty);
+            }
+            else if (listEpisodes.Items.Count > 0)
+            {
+                listEpisodes.Items[0].Selected = true;
+            }
+        }
+
+        private async void OverwriteTextSummaryCache_Click(object sender, EventArgs e)
+        {
+            MediaItem targetItem = GetSelectedTargetMediaItem();
+            if (targetItem == null)
+            {
+                DarkMessageBox.Show(
+                    this,
+                    "Please select a show, season, episode, or film.",
+                    "Invalid Selection",
+                    MessageBoxButtons.OK,
+                    darkMode);
+                return;
+            }
+
+            bool isFilm = IsFilmItem(targetItem);
+            string targetTitle = isFilm ? GetFilmTitle(targetItem) : targetItem.CachedSeriesName;
+            string fullPath = BuildFullPath(targetItem.FilePath);
+
+            using (var dlg = new OpenFileDialog())
+            {
+                dlg.Title = isFilm
+                    ? $"Select Text Summary for {targetTitle}"
+                    : $"Select Text Summary for {targetTitle} (S{targetItem.CachedSeason:D2}E{targetItem.CachedEpisode:D2})";
+                dlg.Filter = "Text Files|*.txt;*.md;*.nfo|All Files|*.*";
+
+                if (dlg.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                try
+                {
+                    string rawText = await File.ReadAllTextAsync(dlg.FileName, System.Text.Encoding.UTF8);
+                    string cacheDestPath;
+
+                    if (isFilm)
+                    {
+                        string year = Regex.Match($"{targetItem.FilePath} {targetTitle}", @"\b(19\d{2}|20\d{2})\b").Value;
+                        string cleanFilmTitle = Regex.Replace(targetTitle, @"\b(19|20)\d{2}\b", "").Trim();
+                        cacheDestPath = TextSummaryLoader.GetFilmCacheFilePath(RootFolder, fullPath, cleanFilmTitle, year);
+                    }
+                    else
+                    {
+                        cacheDestPath = TextSummaryLoader.GetTvCacheFilePath(
+                            RootFolder,
+                            fullPath,
+                            targetTitle,
+                            targetItem.CachedSeason,
+                            targetItem.CachedEpisode);
+                    }
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(cacheDestPath));
+                    await File.WriteAllTextAsync(cacheDestPath, rawText.Trim(), new System.Text.UTF8Encoding(false));
+
+                    RefreshActiveSummaryDisplay();
+
+                    ShowAutoClosingBox(
+                        this,
+                        "Text summary cache updated successfully!",
+                        "Success",
+                        3000,
+                        darkMode);
+                }
+                catch (Exception ex)
+                {
+                    DarkMessageBox.Show(
+                        this,
+                        $"Failed to update text summary cache: {ex.Message}",
+                        "Error",
+                        MessageBoxButtons.OK,
+                        darkMode);
+                }
+            }
+        }
+
+        private async void AddCustomTextSummaryAndFolder_Click(object sender, EventArgs e)
+        {
+            MediaItem media = GetSelectedTargetMediaItem();
+            if (media == null)
+            {
+                DarkMessageBox.Show(
+                    this,
+                    "Please select a movie or show.",
+                    "Invalid Selection",
+                    MessageBoxButtons.OK,
+                    darkMode);
+                return;
+            }
+
+            bool isFilm = IsFilmItem(media);
+            string targetTitle = isFilm ? GetFilmTitle(media) : media.CachedSeriesName;
+            string fullPath = BuildFullPath(media.FilePath);
+
+            if (!File.Exists(fullPath))
+            {
+                DarkMessageBox.Show(
+                    this,
+                    $"File not found:\n{fullPath}",
+                    "Error",
+                    MessageBoxButtons.OK,
+                    darkMode);
+                return;
+            }
+
+            using (var dlg = new OpenFileDialog())
+            {
+                dlg.Title = $"Select Text Summary for {targetTitle}";
+                dlg.Filter = "Text Files|*.txt;*.md;*.nfo|All Files|*.*";
+
+                if (dlg.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                try
+                {
+                    string rawText = await File.ReadAllTextAsync(dlg.FileName, System.Text.Encoding.UTF8);
+                    string summaryFolder = null;
+
+                    if (isFilm)
+                    {
+                        string currentDir = Path.GetDirectoryName(fullPath);
+                        string movieName = Path.GetFileNameWithoutExtension(fullPath);
+
+                        string existingSidecar =
+                            PosterManager.FindLocalPosterFile(currentDir) ??
+                            TextSummaryLoader.FindLocalSummaryFile(currentDir, targetTitle);
+
+                        if (!string.IsNullOrEmpty(existingSidecar))
+                        {
+                            summaryFolder = Path.GetDirectoryName(existingSidecar);
+                        }
+                        else
+                        {
+                            summaryFolder = Path.Combine(currentDir, movieName);
+                            if (!Directory.Exists(summaryFolder))
+                            {
+                                Directory.CreateDirectory(summaryFolder);
+                                string movedMovie = Path.Combine(summaryFolder, Path.GetFileName(fullPath));
+                                File.Move(fullPath, movedMovie);
+
+                                media.FilePath = Path.GetRelativePath(RootFolder, movedMovie);
+                                await SaveAndMergeState();
+                            }
+                        }
+
+                        string year = Regex.Match($"{media.FilePath} {targetTitle}", @"\b(19\d{2}|20\d{2})\b").Value;
+                        string cleanFilmTitle = Regex.Replace(targetTitle, @"\b(19|20)\d{2}\b", "").Trim();
+
+                        TextSummaryLoader.SaveCustomFilmSummary(summaryFolder, RootFolder, cleanFilmTitle, rawText, year);
+                    }
+                    else
+                    {
+                        string seasonDir = Path.GetDirectoryName(fullPath);
+                        string seasonName = Path.GetFileName(seasonDir);
+
+                        summaryFolder = seasonName.StartsWith("Season ", StringComparison.OrdinalIgnoreCase)
+                            ? Directory.GetParent(seasonDir)?.FullName
+                            : seasonDir;
+
+                        if (string.IsNullOrEmpty(summaryFolder))
+                            throw new Exception($"Could not locate show folder for '{targetTitle}'.");
+
+                        TextSummaryLoader.SaveCustomTvEpisodeSummary(
+                            summaryFolder,
+                            RootFolder,
+                            targetTitle,
+                            media.CachedSeason,
+                            media.CachedEpisode,
+                            rawText);
+                    }
+
+                    RefreshActiveSummaryDisplay();
+
+                    ShowAutoClosingBox(
+                        this,
+                        "Custom text summary added successfully!",
+                        "Success",
+                        3000,
+                        darkMode);
+                }
+                catch (Exception ex)
+                {
+                    DarkMessageBox.Show(
+                        this,
+                        $"Failed to add text summary: {ex.Message}",
+                        "Error",
+                        MessageBoxButtons.OK,
+                        darkMode);
+                }
+            }
+        }
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2018,14 +2257,16 @@ namespace MediaControlApp.Forms
                         cleanTitle = selectedMedia.CachedSeriesName ?? Path.GetFileNameWithoutExtension(selectedMedia.FilePath);
                     }
 
-                    // Clean up release years or tags for better API matching
-                    cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "");
-                    cleanTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"(?i)(1080p|720p|bluray|web-dl|x264|x265)", "").Trim();
+                    // Clean up release years or tags for better matching
+                    cleanTitle = Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "");
+                    cleanTitle = Regex.Replace(cleanTitle, @"(?i)(1080p|720p|bluray|web-dl|x264|x265)", "").Trim();
+
+                    string fullMediaPath = BuildFullPath(selectedMedia.FilePath);
 
                     if (isFilm)
                     {
                         // ==========================================
-                        // FILM METADATA DISPLAY (TMDb API)
+                        // FILM METADATA DISPLAY (Local -> Cache -> TMDb)
                         // ==========================================
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
                         txtEpisodeSummary.SelectionColor = accentColor;
@@ -2036,69 +2277,39 @@ namespace MediaControlApp.Forms
                         txtEpisodeSummary.AppendText("Movie / Film Release\n\n");
 
                         string tmdbApiKey = _userSettings?.TmdbApiKey?.Trim();
-                        string moviePlot = null;
-                        double? tmdbRating = null;
+                        string year = Regex.Match($"{selectedMedia.FilePath} {cleanTitle}", @"\b(19\d{2}|20\d{2})\b").Value;
+                        string searchTitle = Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "").Trim();
 
-                        if (!string.IsNullOrEmpty(tmdbApiKey))
+                        txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9f, FontStyle.Italic);
+                        txtEpisodeSummary.SelectionColor = mutedColor;
+                        txtEpisodeSummary.AppendText("Loading film summary...\n");
+                        txtEpisodeSummary.Visible = true;
+
+                        SummaryResult filmResult = null;
+                        try
                         {
-                            txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9f, FontStyle.Italic);
-                            txtEpisodeSummary.SelectionColor = mutedColor;
-                            txtEpisodeSummary.AppendText("Fetching details from TMDb...\n");
-                            txtEpisodeSummary.Visible = true;
-
-                            try
-                            {
-                                // Extract a 4-digit year from the filename or path if available to prevent API mismatches
-                                string yearParam = string.Empty;
-                                var yearRegexMatch = System.Text.RegularExpressions.Regex.Match($"{selectedMedia.FilePath} {cleanTitle}", @"\b(19\d{2}|20\d{2})\b");
-                                if (yearRegexMatch.Success)
-                                {
-                                    yearParam = "&year=" + yearRegexMatch.Value;
-                                }
-
-                                // Clean up release years from the API search string so TMDb matches cleanly
-                                string apiSearchTitle = System.Text.RegularExpressions.Regex.Replace(cleanTitle, @"\b(19|20)\d{2}\b", "").Trim();
-
-                                using (HttpClient client = new HttpClient())
-                                {
-                                    client.Timeout = TimeSpan.FromSeconds(4);
-                                    client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
-
-                                    string tmdbHost = "https://api." + "themoviedb.org";
-                                    string tmdbPath = "/3/search/movie";
-                                    string tmdbUrl = $"{tmdbHost}{tmdbPath}?api_key={Uri.EscapeDataString(tmdbApiKey)}&query={Uri.EscapeDataString(apiSearchTitle)}{yearParam}";
-
-                                    HttpResponseMessage response = await client.GetAsync(tmdbUrl);
-
-                                    if (response.IsSuccessStatusCode)
-                                    {
-                                        string jsonResponse = await response.Content.ReadAsStringAsync();
-                                        using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
-                                        {
-                                            if (doc.RootElement.TryGetProperty("results", out var resultsArr) && resultsArr.GetArrayLength() > 0)
-                                            {
-                                                var firstMatch = resultsArr[0];
-
-                                                if (firstMatch.TryGetProperty("overview", out var plotProp) && plotProp.ValueKind == JsonValueKind.String)
-                                                    moviePlot = plotProp.GetString();
-
-                                                if (firstMatch.TryGetProperty("vote_average", out var ratProp) && ratProp.ValueKind == JsonValueKind.Number)
-                                                    tmdbRating = ratProp.GetDouble();
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            catch { }
-
-                            // Ensure selection hasn't changed during the async call
-                            if (listEpisodes.SelectedItems.Count == 0 || listEpisodes.SelectedItems[0].Tag != selectedMedia)
-                                return;
+                            filmResult = await TextSummaryLoader.ResolveFilmSummaryAsync(
+                                fullMediaPath,
+                                searchTitle,
+                                year,
+                                RootFolder,
+                                tmdbApiKey);
                         }
+                        catch { }
+
+                        // Ensure selection hasn't changed during the async call
+                        if (listEpisodes.SelectedItems.Count == 0 || listEpisodes.SelectedItems[0].Tag != selectedMedia)
+                            return;
+
+                        string moviePlot = filmResult?.Summary;
+                        double? tmdbRating = filmResult?.Rating;
+                        string sourceLabel = !string.IsNullOrWhiteSpace(filmResult?.Source)
+                            ? filmResult.Source
+                            : (string.IsNullOrWhiteSpace(tmdbApiKey) ? "None" : "TMDb");
 
                         txtEpisodeSummary.Clear();
 
-                        // Re-write header
+                        // Header
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
                         txtEpisodeSummary.SelectionColor = accentColor;
                         txtEpisodeSummary.AppendText($"{cleanTitle}\n");
@@ -2107,17 +2318,16 @@ namespace MediaControlApp.Forms
                         txtEpisodeSummary.SelectionColor = mutedColor;
                         txtEpisodeSummary.AppendText("Movie / Film Release\n\n");
 
-                        // TMDb Star Rating (formatted to 1 decimal place, e.g., 7.8 / 10)
+                        // Star Rating & Source
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
                         txtEpisodeSummary.SelectionColor = Color.Gold;
                         txtEpisodeSummary.AppendText("★ Rating: ");
 
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
-                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0 ? $"{tmdbRating.Value:F1} / 10\nSource: TMDb\n\n" : "N/A\nSource: TMDb\n\n");
-
-
-
+                        txtEpisodeSummary.AppendText(tmdbRating.HasValue && tmdbRating.Value > 0
+                            ? $"{tmdbRating.Value:F1} / 10\nSource: {sourceLabel}\n\n"
+                            : $"N/A\nSource: {sourceLabel}\n\n");
 
                         // Plot Summary
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
@@ -2127,13 +2337,17 @@ namespace MediaControlApp.Forms
                         txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                         txtEpisodeSummary.SelectionColor = textColor;
 
-                        if (string.IsNullOrEmpty(tmdbApiKey))
+                        if (!string.IsNullOrWhiteSpace(moviePlot))
                         {
-                            txtEpisodeSummary.AppendText("No TMDb API key set. Add your free key in Options to fetch movie plots and posters.\n\n");
+                            txtEpisodeSummary.AppendText($"{moviePlot}\n\n");
+                        }
+                        else if (string.IsNullOrWhiteSpace(tmdbApiKey))
+                        {
+                            txtEpisodeSummary.AppendText("No custom summary found and no TMDb API key set. Add a summary.txt beside the film or set a TMDb key in Options.\n\n");
                         }
                         else
                         {
-                            txtEpisodeSummary.AppendText(!string.IsNullOrWhiteSpace(moviePlot) ? $"{moviePlot}\n\n" : "No summary available for this film.\n\n");
+                            txtEpisodeSummary.AppendText("No summary available for this film.\n\n");
                         }
 
                         // Footer
@@ -2146,7 +2360,7 @@ namespace MediaControlApp.Forms
                     }
 
                     // ==========================================
-                    // TV SHOW EPISODE DISPLAY (TVMaze API lookup)
+                    // TV SHOW EPISODE DISPLAY (Local -> Cache -> TVMaze)
                     // ==========================================
                     string showName = selectedMedia.CachedSeriesName ?? "Unknown Show";
                     int targetSeason = selectedMedia.CachedSeason;
@@ -2162,60 +2376,27 @@ namespace MediaControlApp.Forms
 
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9f, FontStyle.Italic);
                     txtEpisodeSummary.SelectionColor = mutedColor;
-                    txtEpisodeSummary.AppendText("Fetching episode summary & rating from TVMaze...\n");
+                    txtEpisodeSummary.AppendText("Loading episode summary & rating...\n");
                     txtEpisodeSummary.Visible = true;
 
-                    string episodeSummary = null;
-                    double? episodeRating = null;
-
+                    SummaryResult epResult = null;
                     try
                     {
-                        using (HttpClient client = new HttpClient())
-                        {
-                            client.Timeout = TimeSpan.FromSeconds(4);
-                            client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
-
-                            string searchUrl = $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(showName)}&embed=episodes";
-                            HttpResponseMessage response = await client.GetAsync(searchUrl);
-
-                            if (response.IsSuccessStatusCode)
-                            {
-                                string jsonResponse = await response.Content.ReadAsStringAsync();
-                                using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
-                                {
-                                    if (doc.RootElement.TryGetProperty("_embedded", out var embedded) &&
-                                        embedded.TryGetProperty("episodes", out var episodesArray))
-                                    {
-                                        foreach (var epElem in episodesArray.EnumerateArray())
-                                        {
-                                            if (epElem.TryGetProperty("season", out var sProp) && epElem.TryGetProperty("number", out var nProp))
-                                            {
-                                                if (sProp.GetInt32() == targetSeason && nProp.GetInt32() == targetEpisode)
-                                                {
-                                                    if (epElem.TryGetProperty("summary", out var sumProp) && sumProp.ValueKind == JsonValueKind.String)
-                                                    {
-                                                        episodeSummary = sumProp.GetString();
-                                                    }
-
-                                                    if (epElem.TryGetProperty("rating", out var ratObj) &&
-                                                        ratObj.TryGetProperty("average", out var avgProp) &&
-                                                        avgProp.ValueKind == JsonValueKind.Number)
-                                                    {
-                                                        episodeRating = avgProp.GetDouble();
-                                                    }
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        epResult = await TextSummaryLoader.ResolveTvEpisodeSummaryAsync(
+                            fullMediaPath,
+                            showName,
+                            targetSeason,
+                            targetEpisode,
+                            RootFolder);
                     }
                     catch { }
 
                     if (listEpisodes.SelectedItems.Count == 0 || listEpisodes.SelectedItems[0].Tag != selectedMedia)
                         return;
+
+                    string episodeSummary = epResult?.Summary;
+                    double? episodeRating = epResult?.Rating;
+                    string tvSourceLabel = !string.IsNullOrWhiteSpace(epResult?.Source) ? epResult.Source : "TVMaze";
 
                     txtEpisodeSummary.Clear();
 
@@ -2233,9 +2414,9 @@ namespace MediaControlApp.Forms
 
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                     txtEpisodeSummary.SelectionColor = textColor;
-                    txtEpisodeSummary.AppendText(episodeRating.HasValue ? $"{episodeRating.Value:F1} / 10\nSource: TVMaze\n\n" : "N/A\nSource: TVMaze\n\n");
-
-
+                    txtEpisodeSummary.AppendText(episodeRating.HasValue
+                        ? $"{episodeRating.Value:F1} / 10\nSource: {tvSourceLabel}\n\n"
+                        : $"N/A\nSource: {tvSourceLabel}\n\n");
 
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
                     txtEpisodeSummary.SelectionColor = mutedColor;
@@ -2244,8 +2425,8 @@ namespace MediaControlApp.Forms
                     txtEpisodeSummary.SelectionFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
                     txtEpisodeSummary.SelectionColor = textColor;
 
-                    string cleanPlot = !string.IsNullOrEmpty(episodeSummary)
-                        ? System.Text.RegularExpressions.Regex.Replace(episodeSummary, "<.*?>", string.Empty)
+                    string cleanPlot = !string.IsNullOrWhiteSpace(episodeSummary)
+                        ? Regex.Replace(episodeSummary, "<.*?>", string.Empty)
                         : "No summary available for this episode.";
 
                     txtEpisodeSummary.AppendText($"{cleanPlot}\n\n");
