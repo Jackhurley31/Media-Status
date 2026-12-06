@@ -1874,25 +1874,39 @@ namespace MediaControlApp.Forms
             // 3. Extract the clean show title for TV Shows
             string showTitle = rootName.Replace("★ ", "").Trim();
 
-            // 4. Handle smart/dynamic folders (Continue, Watched, Recently added) for TV Shows
-            if (rootName.Equals("Continue", StringComparison.OrdinalIgnoreCase) ||
-                rootName.Equals("Watched", StringComparison.OrdinalIgnoreCase) ||
-                rootName.Equals("Recently added", StringComparison.OrdinalIgnoreCase))
+            // 4. Handle smart/dynamic folders (Continue, Watched, Recently Added) for TV Shows
+            bool isUnderSmartFolder = false;
+            for (TreeNode anc = e.Node; anc != null; anc = anc.Parent)
             {
-                var mediaItem = e.Node.Tag as MediaItem;
+                string ancText = anc.Text.Replace("★ ", "").Trim();
+                if (ancText.Equals("Continue", StringComparison.OrdinalIgnoreCase) ||
+                    ancText.Equals("Watched", StringComparison.OrdinalIgnoreCase) ||
+                    ancText.Equals("Recently Added", StringComparison.OrdinalIgnoreCase))
+                {
+                    isUnderSmartFolder = true;
+                    break;
+                }
+            }
 
-                if (mediaItem != null && !string.IsNullOrEmpty(mediaItem.CachedSeriesName))
+            if (isUnderSmartFolder)
+            {
+                if (e.Node.Tag is List<MediaItem> tagItems && tagItems.Count > 0 &&
+                    !string.IsNullOrWhiteSpace(tagItems[0].CachedSeriesName))
+                {
+                    showTitle = tagItems[0].CachedSeriesName;
+                }
+                else if (e.Node.Tag is MediaItem mediaItem && !string.IsNullOrWhiteSpace(mediaItem.CachedSeriesName))
                 {
                     showTitle = mediaItem.CachedSeriesName;
                 }
                 else if (e.Node.Parent != null)
                 {
-                    TreeNode current = e.Node;
-                    while (current.Parent != null && current.Parent.Parent != null)
-                    {
-                        current = current.Parent;
-                    }
-                    showTitle = current.Text.Replace("★ ", "").Trim();
+                    // If a Season node is selected, its parent is the Show node
+                    TreeNode showCandidate = e.Node.Text.StartsWith("Season ", StringComparison.OrdinalIgnoreCase)
+                        ? e.Node.Parent
+                        : e.Node;
+
+                    showTitle = showCandidate.Text.Replace("★ ", "").Trim();
                 }
                 else
                 {
