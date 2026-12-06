@@ -82,6 +82,7 @@ namespace MediaControlApp
 
             txtPlayerPath.Text = _userSettings.CustomPlayerPath ?? string.Empty;
             chkRunOnStartup.Checked = _userSettings.RunOnStartup;
+            CB_Disable_APIs.Checked = _userSettings.disableApis;
 
             txtTmdbApiKey.Text = _userSettings.TmdbApiKey ?? string.Empty;
 
@@ -511,6 +512,15 @@ namespace MediaControlApp
             {
                 DarkMessageBox.Show(this, $"Could not open browser: {ex.Message}", "Error", MessageBoxButtons.OK, _darkMode);
             }
+
+        }
+
+        private void CB_Disable_APIs_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_isLoading || _userSettings == null) return;
+
+            _userSettings.disableApis = CB_Disable_APIs.Checked;
+            AppConfig.Save(_userSettings);
 
         }
     }

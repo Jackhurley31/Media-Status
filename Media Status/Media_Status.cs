@@ -2293,7 +2293,9 @@ namespace MediaControlApp.Forms
                                 searchTitle,
                                 year,
                                 RootFolder,
-                                tmdbApiKey);
+                                tmdbApiKey,
+                                _userSettings?.disableApis == true);
+
                         }
                         catch { }
 
@@ -2387,7 +2389,8 @@ namespace MediaControlApp.Forms
                             showName,
                             targetSeason,
                             targetEpisode,
-                            RootFolder);
+                            RootFolder,
+                            _userSettings?.disableApis == true);
                     }
                     catch { }
 
@@ -2702,7 +2705,8 @@ namespace MediaControlApp.Forms
                     targetDir,
                     sourceNameToClean,
                     RootFolder,
-                    _posterCancellationTokenSource.Token);
+                    _posterCancellationTokenSource.Token,
+                    _userSettings?.disableApis == true);
 
                 if (!_posterCancellationTokenSource.Token.IsCancellationRequested)
                 {
@@ -2789,7 +2793,8 @@ namespace MediaControlApp.Forms
                     movieFileName,
                     RootFolder,
                     _userSettings?.TmdbApiKey,
-                    _posterCancellationTokenSource.Token);
+                    _posterCancellationTokenSource.Token,
+                    _userSettings?.disableApis == true);
 
                 if (!_posterCancellationTokenSource.Token.IsCancellationRequested)
                 {

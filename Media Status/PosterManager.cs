@@ -106,10 +106,14 @@ namespace MediaControlApp
         }
 
         /// <summary>
-        /// Downloads and caches a TV show poster via TVMaze.
+        /// Resolves from local/cache or downloads and caches a TV show poster via TVMaze.
         /// </summary>
         public static async Task<Image> ResolveOrDownloadTvPosterAsync(
-            string targetDir, string rawTitle, string rootFolder, CancellationToken cancellationToken)
+            string targetDir,
+            string rawTitle,
+            string rootFolder,
+            CancellationToken cancellationToken,
+            bool disableApis = false)
         {
             // 1. Check local folder artwork first
             string localFile = FindLocalPosterFile(targetDir);
@@ -130,6 +134,9 @@ namespace MediaControlApp
             {
                 try { return LoadImageSafely(masterCachedPath); } catch { File.Delete(masterCachedPath); }
             }
+
+            if (disableApis)
+                return null;
 
             // 3. Fallback: Download via TVMaze API
             using (HttpClient client = new HttpClient())
@@ -169,10 +176,15 @@ namespace MediaControlApp
         }
 
         /// <summary>
-        /// Downloads and caches a Film poster via TMDb API.
+        /// Resolves from local/cache or downloads and caches a Film poster via TMDb API.
         /// </summary>
         public static async Task<Image> ResolveOrDownloadFilmPosterAsync(
-            string targetDir, string movieFileName, string rootFolder, string tmdbApiKey, CancellationToken cancellationToken)
+            string targetDir,
+            string movieFileName,
+            string rootFolder,
+            string tmdbApiKey,
+            CancellationToken cancellationToken,
+            bool disableApis = false)
         {
             string localFile = FindLocalPosterFile(targetDir);
             if (!string.IsNullOrEmpty(localFile))
@@ -191,6 +203,9 @@ namespace MediaControlApp
             {
                 try { return LoadImageSafely(masterCachedPath); } catch { File.Delete(masterCachedPath); }
             }
+
+            if (disableApis)
+                return null;
 
             if (string.IsNullOrWhiteSpace(tmdbApiKey))
                 return null;

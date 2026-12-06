@@ -253,44 +253,47 @@ public static class EpisodeRenamer
                 bool apiSuccess = false;
                 var episodeDict = new Dictionary<(int Season, int Episode), string>();
 
-                try
+                if (localSettings?.disableApis != true)
                 {
-                    using (HttpClient client = new HttpClient())
+                    try
                     {
-                        client.Timeout = TimeSpan.FromSeconds(5);
-                        client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
-
-                        string searchUrl = $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(cleanShowNameForApi)}&embed=episodes";
-                        HttpResponseMessage response = await client.GetAsync(searchUrl);
-
-                        if (response.IsSuccessStatusCode)
+                        using (HttpClient client = new HttpClient())
                         {
-                            string jsonResponse = await response.Content.ReadAsStringAsync();
-                            using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
+                            client.Timeout = TimeSpan.FromSeconds(5);
+                            client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
+
+                            string searchUrl = $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(cleanShowNameForApi)}&embed=episodes";
+                            HttpResponseMessage response = await client.GetAsync(searchUrl);
+
+                            if (response.IsSuccessStatusCode)
                             {
-                                if (doc.RootElement.TryGetProperty("_embedded", out var embedded) &&
-                                    embedded.TryGetProperty("episodes", out var episodesArray))
+                                string jsonResponse = await response.Content.ReadAsStringAsync();
+                                using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
                                 {
-                                    foreach (var epElem in episodesArray.EnumerateArray())
+                                    if (doc.RootElement.TryGetProperty("_embedded", out var embedded) &&
+                                        embedded.TryGetProperty("episodes", out var episodesArray))
                                     {
-                                        if (epElem.TryGetProperty("season", out var sProp) && epElem.TryGetProperty("number", out var nProp))
+                                        foreach (var epElem in episodesArray.EnumerateArray())
                                         {
-                                            if (nProp.ValueKind == JsonValueKind.Number)
+                                            if (epElem.TryGetProperty("season", out var sProp) && epElem.TryGetProperty("number", out var nProp))
                                             {
-                                                int s = sProp.GetInt32();
-                                                int eNum = nProp.GetInt32();
-                                                string epName = epElem.GetProperty("name").GetString() ?? "";
-                                                episodeDict[(s, eNum)] = epName;
+                                                if (nProp.ValueKind == JsonValueKind.Number)
+                                                {
+                                                    int s = sProp.GetInt32();
+                                                    int eNum = nProp.GetInt32();
+                                                    string epName = epElem.GetProperty("name").GetString() ?? "";
+                                                    episodeDict[(s, eNum)] = epName;
+                                                }
                                             }
                                         }
+                                        apiSuccess = true;
                                     }
-                                    apiSuccess = true;
                                 }
                             }
                         }
                     }
+                    catch { }
                 }
-                catch { }
 
                 foreach (var item in itemsToRename)
                 {

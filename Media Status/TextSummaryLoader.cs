@@ -359,6 +359,7 @@ namespace MediaControlApp
             string year,
             string rootFolder,
             string tmdbApiKey,
+            bool disableApis = false,
             CancellationToken cancellationToken = default)
         {
             string localFile = FindLocalSummaryFile(targetDirOrFile, rawTitle);
@@ -396,6 +397,16 @@ namespace MediaControlApp
                     }
                 }
                 catch { }
+            }
+
+            if (disableApis)
+            {
+                return new SummaryResult
+                {
+                    Summary = null,
+                    Rating = null,
+                    Source = "APIs Disabled"
+                };
             }
 
             if (string.IsNullOrWhiteSpace(tmdbApiKey))
@@ -469,6 +480,7 @@ namespace MediaControlApp
             int season,
             int episode,
             string rootFolder,
+            bool disableApis = false,
             CancellationToken cancellationToken = default)
         {
             string localFile = FindLocalSummaryFile(targetDirOrFile, showName, season, episode);
@@ -506,6 +518,16 @@ namespace MediaControlApp
                     }
                 }
                 catch { }
+            }
+
+            if (disableApis)
+            {
+                return new SummaryResult
+                {
+                    Summary = null,
+                    Rating = null,
+                    Source = "APIs Disabled"
+                };
             }
 
             string searchShow = PosterManager.CleanTitle(showName);
