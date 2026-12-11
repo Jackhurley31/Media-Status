@@ -113,7 +113,8 @@ namespace MediaControlApp
             string rawTitle,
             string rootFolder,
             CancellationToken cancellationToken,
-            bool disableApis = false)
+            bool DisableTvMazeApi = false)
+
         {
             // 1. Check local folder artwork first
             string localFile = FindLocalPosterFile(targetDir);
@@ -135,7 +136,7 @@ namespace MediaControlApp
                 try { return LoadImageSafely(masterCachedPath); } catch { File.Delete(masterCachedPath); }
             }
 
-            if (disableApis)
+            if (DisableTvMazeApi)
                 return null;
 
             // 3. Fallback: Download via TVMaze API
@@ -184,7 +185,7 @@ namespace MediaControlApp
             string rootFolder,
             string tmdbApiKey,
             CancellationToken cancellationToken,
-            bool disableApis = false)
+            bool DisableTmdbApi = false)
         {
             string localFile = FindLocalPosterFile(targetDir);
             if (!string.IsNullOrEmpty(localFile))
@@ -204,7 +205,7 @@ namespace MediaControlApp
                 try { return LoadImageSafely(masterCachedPath); } catch { File.Delete(masterCachedPath); }
             }
 
-            if (disableApis)
+            if (DisableTmdbApi)
                 return null;
 
             if (string.IsNullOrWhiteSpace(tmdbApiKey))

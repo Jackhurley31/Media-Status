@@ -38,8 +38,9 @@
             cmbFontFamily = new ComboBox();
             chkRunOnStartup = new CheckBox();
             btnOpenLocalPath_Click = new Button();
+            CB_DisableTvMaze_API = new CheckBox();
             txtTmdbApiKey = new TextBox();
-            CB_Disable_APIs = new CheckBox();
+            CB_DisableTmdb_API = new CheckBox();
             groupBox2 = new GroupBox();
             tableVideoLayout = new TableLayoutPanel();
             tableVlcPath = new TableLayoutPanel();
@@ -181,24 +182,26 @@
             tableGeneralLayout.Controls.Add(label4, 0, 4);
             tableGeneralLayout.Controls.Add(btnAutoRenameOptions, 0, 2);
             tableGeneralLayout.Controls.Add(btnRestoreBackup, 0, 1);
-            tableGeneralLayout.Controls.Add(label2, 0, 7);
-            tableGeneralLayout.Controls.Add(cmbFontSize, 0, 8);
-            tableGeneralLayout.Controls.Add(label3, 0, 9);
-            tableGeneralLayout.Controls.Add(cmbFontFamily, 0, 10);
-            tableGeneralLayout.Controls.Add(chkRunOnStartup, 0, 11);
+            tableGeneralLayout.Controls.Add(label2, 0, 8);
+            tableGeneralLayout.Controls.Add(cmbFontSize, 0, 9);
+            tableGeneralLayout.Controls.Add(label3, 0, 10);
+            tableGeneralLayout.Controls.Add(cmbFontFamily, 0, 11);
+            tableGeneralLayout.Controls.Add(chkRunOnStartup, 0, 12);
             tableGeneralLayout.Controls.Add(BtnDarkMode, 0, 3);
             tableGeneralLayout.Controls.Add(btnOpenLocalPath_Click, 0, 0);
+            tableGeneralLayout.Controls.Add(CB_DisableTvMaze_API, 0, 7);
             tableGeneralLayout.Controls.Add(txtTmdbApiKey, 0, 5);
-            tableGeneralLayout.Controls.Add(CB_Disable_APIs, 0, 6);
+            tableGeneralLayout.Controls.Add(CB_DisableTmdb_API, 0, 6);
             tableGeneralLayout.Dock = DockStyle.Fill;
             tableGeneralLayout.Location = new Point(8, 24);
             tableGeneralLayout.Name = "tableGeneralLayout";
-            tableGeneralLayout.RowCount = 12;
+            tableGeneralLayout.RowCount = 13;
             tableGeneralLayout.RowStyles.Add(new RowStyle());
             tableGeneralLayout.RowStyles.Add(new RowStyle());
             tableGeneralLayout.RowStyles.Add(new RowStyle());
             tableGeneralLayout.RowStyles.Add(new RowStyle());
             tableGeneralLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25F));
+            tableGeneralLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
             tableGeneralLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 31F));
             tableGeneralLayout.RowStyles.Add(new RowStyle());
             tableGeneralLayout.RowStyles.Add(new RowStyle());
@@ -253,7 +256,7 @@
             // 
             label2.AutoSize = true;
             label2.Font = new Font("Segoe UI", 9F);
-            label2.Location = new Point(3, 243);
+            label2.Location = new Point(3, 263);
             label2.Margin = new Padding(3, 6, 3, 2);
             label2.Name = "label2";
             label2.Size = new Size(57, 15);
@@ -266,7 +269,7 @@
             cmbFontSize.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbFontSize.Font = new Font("Segoe UI", 9F);
             cmbFontSize.FormattingEnabled = true;
-            cmbFontSize.Location = new Point(3, 260);
+            cmbFontSize.Location = new Point(3, 280);
             cmbFontSize.Margin = new Padding(3, 0, 3, 10);
             cmbFontSize.Name = "cmbFontSize";
             cmbFontSize.Size = new Size(212, 23);
@@ -277,7 +280,7 @@
             // 
             label3.AutoSize = true;
             label3.Font = new Font("Segoe UI", 9F);
-            label3.Location = new Point(3, 299);
+            label3.Location = new Point(3, 319);
             label3.Margin = new Padding(3, 6, 3, 2);
             label3.Name = "label3";
             label3.Size = new Size(62, 15);
@@ -290,7 +293,7 @@
             cmbFontFamily.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbFontFamily.Font = new Font("Segoe UI", 9F);
             cmbFontFamily.FormattingEnabled = true;
-            cmbFontFamily.Location = new Point(3, 316);
+            cmbFontFamily.Location = new Point(3, 336);
             cmbFontFamily.Margin = new Padding(3, 0, 3, 10);
             cmbFontFamily.Name = "cmbFontFamily";
             cmbFontFamily.Size = new Size(212, 23);
@@ -301,7 +304,7 @@
             // 
             chkRunOnStartup.AutoSize = true;
             chkRunOnStartup.Font = new Font("Segoe UI", 9F);
-            chkRunOnStartup.Location = new Point(3, 355);
+            chkRunOnStartup.Location = new Point(3, 375);
             chkRunOnStartup.Margin = new Padding(3, 6, 3, 10);
             chkRunOnStartup.Name = "chkRunOnStartup";
             chkRunOnStartup.Size = new Size(128, 19);
@@ -323,6 +326,17 @@
             btnOpenLocalPath_Click.UseVisualStyleBackColor = true;
             btnOpenLocalPath_Click.Click += btnOpenLocalPath_Click_Click;
             // 
+            // CB_DisableTvMaze_API
+            // 
+            CB_DisableTvMaze_API.AutoSize = true;
+            CB_DisableTvMaze_API.Location = new Point(3, 235);
+            CB_DisableTvMaze_API.Name = "CB_DisableTvMaze_API";
+            CB_DisableTvMaze_API.Size = new Size(136, 19);
+            CB_DisableTvMaze_API.TabIndex = 11;
+            CB_DisableTvMaze_API.Text = "Disable TVMaze API";
+            CB_DisableTvMaze_API.UseVisualStyleBackColor = true;
+            CB_DisableTvMaze_API.CheckedChanged += CB_DisableTvMaze_API_CheckedChanged;
+            // 
             // txtTmdbApiKey
             // 
             txtTmdbApiKey.Location = new Point(3, 184);
@@ -330,16 +344,16 @@
             txtTmdbApiKey.Size = new Size(212, 23);
             txtTmdbApiKey.TabIndex = 10;
             // 
-            // CB_Disable_APIs
+            // CB_DisableTmdb_API
             // 
-            CB_Disable_APIs.AutoSize = true;
-            CB_Disable_APIs.Location = new Point(3, 215);
-            CB_Disable_APIs.Name = "CB_Disable_APIs";
-            CB_Disable_APIs.Size = new Size(191, 19);
-            CB_Disable_APIs.TabIndex = 11;
-            CB_Disable_APIs.Text = "Disable TMDb && TVMaze APIs";
-            CB_Disable_APIs.UseVisualStyleBackColor = true;
-            CB_Disable_APIs.CheckedChanged += CB_Disable_APIs_CheckedChanged;
+            CB_DisableTmdb_API.AutoSize = true;
+            CB_DisableTmdb_API.Location = new Point(3, 204);
+            CB_DisableTmdb_API.Name = "CB_DisableTmdb_API";
+            CB_DisableTmdb_API.Size = new Size(125, 19);
+            CB_DisableTmdb_API.TabIndex = 12;
+            CB_DisableTmdb_API.Text = "Disable TMDb API";
+            CB_DisableTmdb_API.UseVisualStyleBackColor = true;
+            CB_DisableTmdb_API.CheckedChanged += CB_DisableTmdb_API_CheckedChanged;
             // 
             // groupBox2
             // 
@@ -491,6 +505,7 @@
         private Button btnRestoreBackup;
         private LinkLabel label4;
         private TextBox txtTmdbApiKey;
-        private CheckBox CB_Disable_APIs;
+        private CheckBox CB_DisableTvMaze_API;
+        private CheckBox CB_DisableTmdb_API;
     }
 }

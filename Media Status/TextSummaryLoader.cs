@@ -28,14 +28,16 @@ namespace MediaControlApp
             "synopsis.txt"
         };
 
-        public static string GetMasterSummaryCacheDir(string rootFolder)
+        public static string GetMasterSummaryCacheDir(string rootFolder, bool createIfMissing = false)
         {
             string baseDir = string.IsNullOrWhiteSpace(rootFolder)
                 ? AppDomain.CurrentDomain.BaseDirectory
                 : rootFolder;
 
             string cacheDir = Path.Combine(baseDir, "SummaryCache");
-            Directory.CreateDirectory(cacheDir);
+            if (createIfMissing)
+                Directory.CreateDirectory(cacheDir);
+
             return cacheDir;
         }
 
@@ -101,8 +103,7 @@ namespace MediaControlApp
         private static string BuildTvCacheFilePath(string rootFolder, string targetDirOrFile, string showName, int season, int episode)
         {
             string groupFolder = ResolveGroupFolderName(targetDirOrFile, showName, "tv");
-            string showCacheDir = Path.Combine(GetMasterSummaryCacheDir(rootFolder), groupFolder);
-            Directory.CreateDirectory(showCacheDir);
+            string showCacheDir = Path.Combine(GetMasterSummaryCacheDir(rootFolder, createIfMissing: false), groupFolder);
 
             string fileName = $"S{season:D2}E{episode:D2}.txt";
             return Path.Combine(showCacheDir, fileName);
@@ -111,8 +112,7 @@ namespace MediaControlApp
         private static string BuildFilmCacheFilePath(string rootFolder, string targetDirOrFile, string rawTitle, string year = null)
         {
             string groupFolder = ResolveGroupFolderName(targetDirOrFile, rawTitle, "film");
-            string filmCacheDir = Path.Combine(GetMasterSummaryCacheDir(rootFolder), groupFolder);
-            Directory.CreateDirectory(filmCacheDir);
+            string filmCacheDir = Path.Combine(GetMasterSummaryCacheDir(rootFolder, createIfMissing: false), groupFolder);
 
             string cleanTitle = PosterManager.CleanTitle(rawTitle);
             string baseName = string.IsNullOrWhiteSpace(cleanTitle) ? "summary" : SanitizeName(cleanTitle);
@@ -122,6 +122,15 @@ namespace MediaControlApp
             }
 
             return Path.Combine(filmCacheDir, baseName + ".txt");
+        }
+
+        private static async Task WriteCacheFileAsync(string cachedPath, string content, CancellationToken cancellationToken)
+        {
+            string cacheDir = Path.GetDirectoryName(cachedPath);
+            if (!string.IsNullOrWhiteSpace(cacheDir))
+                Directory.CreateDirectory(cacheDir);
+
+            await File.WriteAllTextAsync(cachedPath, content, new UTF8Encoding(false), cancellationToken);
         }
 
         private static string NormalizeText(string text)
@@ -458,7 +467,7 @@ namespace MediaControlApp
                 try
                 {
                     string cacheContent = FormatCacheContent(overview, rating, "TMDb");
-                    await File.WriteAllTextAsync(cachedPath, cacheContent, new UTF8Encoding(false), cancellationToken);
+                    await WriteCacheFileAsync(cachedPath, cacheContent, cancellationToken);
                 }
                 catch { }
             }
@@ -571,7 +580,7 @@ namespace MediaControlApp
                         try
                         {
                             string cacheContent = FormatCacheContent(summary, rating, "TVMaze");
-                            await File.WriteAllTextAsync(cachedPath, cacheContent, new UTF8Encoding(false), cancellationToken);
+                            await WriteCacheFileAsync(cachedPath, cacheContent, cancellationToken);
                         }
                         catch { }
                     }

@@ -82,7 +82,8 @@ namespace MediaControlApp
 
             txtPlayerPath.Text = _userSettings.CustomPlayerPath ?? string.Empty;
             chkRunOnStartup.Checked = _userSettings.RunOnStartup;
-            CB_Disable_APIs.Checked = _userSettings.disableApis;
+            CB_DisableTvMaze_API.Checked = _userSettings.DisableTvMazeApi;
+            CB_DisableTmdb_API.Checked = _userSettings.DisableTmdbApi;
 
             txtTmdbApiKey.Text = _userSettings.TmdbApiKey ?? string.Empty;
 
@@ -519,9 +520,30 @@ namespace MediaControlApp
         {
             if (_isLoading || _userSettings == null) return;
 
-            _userSettings.disableApis = CB_Disable_APIs.Checked;
+            _userSettings.DisableTvMazeApi = CB_DisableTvMaze_API.Checked;
+            _userSettings.DisableTmdbApi = CB_DisableTmdb_API.Checked;
+
             AppConfig.Save(_userSettings);
 
+        }
+
+        private void CB_DisableTmdb_API_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_isLoading || _userSettings == null) return;
+
+            _userSettings.DisableTmdbApi = CB_DisableTmdb_API.Checked;
+
+            AppConfig.Save(_userSettings);
+
+        }
+
+        private void CB_DisableTvMaze_API_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_isLoading || _userSettings == null) return;
+
+            _userSettings.DisableTvMazeApi = CB_DisableTvMaze_API.Checked;
+
+            AppConfig.Save(_userSettings);
         }
     }
 }

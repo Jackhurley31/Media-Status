@@ -253,7 +253,7 @@ public static class EpisodeRenamer
                 bool apiSuccess = false;
                 var episodeDict = new Dictionary<(int Season, int Episode), string>();
 
-                if (localSettings?.disableApis != true)
+                if (localSettings?.DisableTvMazeApi != true)
                 {
                     try
                     {
@@ -409,9 +409,35 @@ public static class EpisodeRenamer
 
             if (previewItems.Count == 0)
             {
-                DarkMessageBox.Show(parentForm, "All items are already correctly formatted or no changes needed.", "Auto-Rename", MessageBoxButtons.OK, darkMode);
+                RenameParentFolderAndUpdatePaths(
+                    itemsToRename
+                        .Select(i => new AutoRenamePreviewItem
+                        {
+                            MediaItem = i,
+                            NewFullPath = buildFullPath(i.FilePath)
+                        })
+                        .ToList(),
+                    targetName,
+                    isFilmSelection,
+                    commonJunkRegex);
+
+                saveAndMergeState().Wait();
+
+                refreshAll();
+                refreshNodeSelection();
+
+                DarkMessageBox.Show(parentForm,
+                    "Folder name checked and updated if required.",
+                    "Auto-Rename",
+                    MessageBoxButtons.OK,
+                    darkMode);
+
                 return;
             }
+
+
+
+
 
             // =========================================================================
             // SHOW BEFORE/AFTER PREVIEW DIALOG (YES / NO)
@@ -531,6 +557,19 @@ public static class EpisodeRenamer
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
             return;
 
+        // TV Shows:
+        // Show Name\Season 1\Episode.mkv
+        // Move up from Season folder to Show folder
+        if (!isFilmSelection)
+        {
+            DirectoryInfo seasonDir = new DirectoryInfo(folder);
+
+            if (seasonDir.Parent != null)
+            {
+                folder = seasonDir.Parent.FullName;
+            }
+        }
+
         string parentFolder = Directory.GetParent(folder)?.FullName;
 
         if (string.IsNullOrWhiteSpace(parentFolder))
@@ -551,12 +590,8 @@ public static class EpisodeRenamer
         }
         else
         {
-            cleanFolderName = Regex.Replace(
-                targetName,
-                @"\b(19|20)\d{2}\b",
-                "").Trim();
-
-            cleanFolderName = Regex.Replace(cleanFolderName, @"\s+", " ");
+            cleanFolderName = targetName.Replace(".", " ");
+            cleanFolderName = Regex.Replace(cleanFolderName, @"\s+", " ").Trim();
         }
 
         if (string.IsNullOrWhiteSpace(cleanFolderName))
@@ -576,7 +611,25 @@ public static class EpisodeRenamer
         {
             string fileName = Path.GetFileName(item.NewFullPath);
 
-            string updatedPath = Path.Combine(newFolderPath, fileName);
+            string updatedPath;
+
+            if (!isFilmSelection)
+            {
+                string seasonFolder =
+                    Path.GetFileName(
+                        Path.GetDirectoryName(item.NewFullPath));
+
+                updatedPath = Path.Combine(
+                    newFolderPath,
+                    seasonFolder,
+                    fileName);
+            }
+            else
+            {
+                updatedPath = Path.Combine(
+                    newFolderPath,
+                    fileName);
+            }
 
             item.NewFullPath = updatedPath;
             item.MediaItem.FilePath = updatedPath;

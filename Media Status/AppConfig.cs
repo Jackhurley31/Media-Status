@@ -9,7 +9,8 @@ namespace Media_Status
 {
     public class UserSettings
     {
-        public bool disableApis { get; set; } = false;
+        public bool DisableTmdbApi { get; set; }
+        public bool DisableTvMazeApi { get; set; }
 
         public string TmdbApiKey { get; set; } = string.Empty;
 

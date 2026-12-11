@@ -2294,7 +2294,7 @@ namespace MediaControlApp.Forms
                                 year,
                                 RootFolder,
                                 tmdbApiKey,
-                                _userSettings?.disableApis == true);
+                                _userSettings?.DisableTmdbApi == true);
 
                         }
                         catch { }
@@ -2390,7 +2390,7 @@ namespace MediaControlApp.Forms
                             targetSeason,
                             targetEpisode,
                             RootFolder,
-                            _userSettings?.disableApis == true);
+                            _userSettings?.DisableTvMazeApi == true);
                     }
                     catch { }
 
@@ -2706,7 +2706,7 @@ namespace MediaControlApp.Forms
                     sourceNameToClean,
                     RootFolder,
                     _posterCancellationTokenSource.Token,
-                    _userSettings?.disableApis == true);
+                    _userSettings?.DisableTvMazeApi == true);
 
                 if (!_posterCancellationTokenSource.Token.IsCancellationRequested)
                 {
@@ -2794,7 +2794,7 @@ namespace MediaControlApp.Forms
                     RootFolder,
                     _userSettings?.TmdbApiKey,
                     _posterCancellationTokenSource.Token,
-                    _userSettings?.disableApis == true);
+                    _userSettings?.DisableTmdbApi == true);
 
                 if (!_posterCancellationTokenSource.Token.IsCancellationRequested)
                 {
@@ -5771,7 +5771,10 @@ namespace MediaControlApp.Forms
             string cleanTitle = CleanMediaTitle(targetToClean);
             if (string.IsNullOrWhiteSpace(cleanTitle)) return;
 
-            string searchUrl = $"https://www.imdb.com/find/?q={Uri.EscapeDataString(cleanTitle)}";
+            var settings = AppConfig.Load();
+
+            string searchUrl =
+                $"https://api.themoviedb.org/3/search/movie?api_key={settings.TmdbApiKey}&query={Uri.EscapeDataString(cleanTitle)}";
 
             try
             {
