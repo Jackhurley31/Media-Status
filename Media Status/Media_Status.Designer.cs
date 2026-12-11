@@ -82,6 +82,7 @@ namespace MediaControlApp.Forms
             flowLayoutPanel3 = new FlowLayoutPanel();
             btnDelete = new Button();
             btnArchive = new Button();
+            btnRewatch = new Button();
             btnMarkWatched = new Button();
             btnResume = new Button();
             btnPlay = new Button();
@@ -94,7 +95,6 @@ namespace MediaControlApp.Forms
             btnOrganiz = new Button();
             lblStatus = new Label();
             btnRandomPick = new Button();
-            btnRewatch = new Button();
             BtnAutoRename = new Button();
             btnAbout = new Button();
             gbActions = new GroupBox();
@@ -248,8 +248,8 @@ namespace MediaControlApp.Forms
             BtnCheckIMDb.Padding = new Padding(6, 3, 6, 3);
             BtnCheckIMDb.Size = new Size(120, 33);
             BtnCheckIMDb.TabIndex = 4;
-            BtnCheckIMDb.Text = "Search IMDb";
-            BtnCheckIMDb.Click += BtnCheckIMDb_Click;
+            BtnCheckIMDb.Text = "Search TMDb";
+            BtnCheckIMDb.Click += BtnCheckTMDb_Click;
             // 
             // label3
             // 
@@ -501,6 +501,17 @@ namespace MediaControlApp.Forms
             btnArchive.Text = "Archive";
             btnArchive.Click += btnArchive_Click;
             // 
+            // btnRewatch
+            // 
+            btnRewatch.AutoSize = true;
+            btnRewatch.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnRewatch.Location = new Point(128, 3);
+            btnRewatch.Name = "btnRewatch";
+            btnRewatch.Size = new Size(102, 25);
+            btnRewatch.TabIndex = 8;
+            btnRewatch.Text = "Rewatch Show";
+            btnRewatch.Click += btnRewatch_Click;
+            // 
             // btnMarkWatched
             // 
             btnMarkWatched.AutoSize = true;
@@ -644,17 +655,6 @@ namespace MediaControlApp.Forms
             btnRandomPick.TabIndex = 6;
             btnRandomPick.Text = "Random Pick";
             btnRandomPick.Click += btnRandomPick_Click;
-            // 
-            // btnRewatch
-            // 
-            btnRewatch.AutoSize = true;
-            btnRewatch.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnRewatch.Location = new Point(128, 3);
-            btnRewatch.Name = "btnRewatch";
-            btnRewatch.Size = new Size(102, 25);
-            btnRewatch.TabIndex = 8;
-            btnRewatch.Text = "Rewatch Show";
-            btnRewatch.Click += btnRewatch_Click;
             // 
             // BtnAutoRename
             // 

@@ -5747,7 +5747,7 @@ namespace MediaControlApp.Forms
 
 
 
-        private void BtnCheckIMDb_Click(object sender, EventArgs e)
+        private void BtnCheckTMDb_Click(object sender, EventArgs e)
         {
             string targetToClean = null;
 
@@ -5771,10 +5771,7 @@ namespace MediaControlApp.Forms
             string cleanTitle = CleanMediaTitle(targetToClean);
             if (string.IsNullOrWhiteSpace(cleanTitle)) return;
 
-            var settings = AppConfig.Load();
-
-            string searchUrl =
-                $"https://api.themoviedb.org/3/search/movie?api_key={settings.TmdbApiKey}&query={Uri.EscapeDataString(cleanTitle)}";
+            string searchUrl = $"https://www.themoviedb.org/search?query={Uri.EscapeDataString(cleanTitle)}";
 
             try
             {
