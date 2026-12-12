@@ -17,83 +17,84 @@
 
         private void InitializeComponent()
         {
-            this.lblInfo = new System.Windows.Forms.Label();
-            this.lstBackups = new System.Windows.Forms.ListBox();
-            this.chkUseAsMaster = new System.Windows.Forms.CheckBox();
-            this.btnRestore = new System.Windows.Forms.Button();
-            this.btnCancel = new System.Windows.Forms.Button();
-            this.SuspendLayout();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RestoreBackupForm));
+            lblInfo = new Label();
+            lstBackups = new ListBox();
+            chkUseAsMaster = new CheckBox();
+            btnRestore = new Button();
+            btnCancel = new Button();
+            SuspendLayout();
             // 
             // lblInfo
             // 
-            this.lblInfo.AutoSize = true;
-            this.lblInfo.Location = new System.Drawing.Point(15, 15);
-            this.lblInfo.Name = "lblInfo";
-            this.lblInfo.Size = new System.Drawing.Size(434, 15);
-            this.lblInfo.TabIndex = 0;
-            this.lblInfo.Text = "Select a backup file to restore your watched history, favorites, and settings:";
+            lblInfo.AutoSize = true;
+            lblInfo.Location = new Point(15, 15);
+            lblInfo.Name = "lblInfo";
+            lblInfo.Size = new Size(399, 15);
+            lblInfo.TabIndex = 0;
+            lblInfo.Text = "Select a backup file to restore your watched history, favorites, and settings:";
             // 
             // lstBackups
             // 
-            this.lstBackups.FormattingEnabled = true;
-            this.lstBackups.ItemHeight = 15;
-            this.lstBackups.Location = new System.Drawing.Point(15, 40);
-            this.lstBackups.Name = "lstBackups";
-            this.lstBackups.Size = new System.Drawing.Size(475, 244);
-            this.lstBackups.TabIndex = 1;
+            lstBackups.FormattingEnabled = true;
+            lstBackups.Location = new Point(15, 40);
+            lstBackups.Name = "lstBackups";
+            lstBackups.Size = new Size(475, 244);
+            lstBackups.TabIndex = 1;
             // 
             // chkUseAsMaster
             // 
-            this.chkUseAsMaster.AutoSize = true;
-            this.chkUseAsMaster.Checked = true;
-            this.chkUseAsMaster.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.chkUseAsMaster.Location = new System.Drawing.Point(15, 295);
-            this.chkUseAsMaster.Name = "chkUseAsMaster";
-            this.chkUseAsMaster.Size = new System.Drawing.Size(306, 19);
-            this.chkUseAsMaster.TabIndex = 2;
-            this.chkUseAsMaster.Text = "Overwrite & set this backup as active Master database";
-            this.chkUseAsMaster.UseVisualStyleBackColor = true;
+            chkUseAsMaster.AutoSize = true;
+            chkUseAsMaster.Checked = true;
+            chkUseAsMaster.CheckState = CheckState.Checked;
+            chkUseAsMaster.Location = new Point(15, 295);
+            chkUseAsMaster.Name = "chkUseAsMaster";
+            chkUseAsMaster.Size = new Size(299, 19);
+            chkUseAsMaster.TabIndex = 2;
+            chkUseAsMaster.Text = "Overwrite & set this backup as active Master database";
+            chkUseAsMaster.UseVisualStyleBackColor = true;
             // 
             // btnRestore
             // 
-            this.btnRestore.Location = new System.Drawing.Point(305, 335);
-            this.btnRestore.Name = "btnRestore";
-            this.btnRestore.Size = new System.Drawing.Size(90, 30);
-            this.btnRestore.TabIndex = 3;
-            this.btnRestore.Text = "Restore";
-            this.btnRestore.UseVisualStyleBackColor = true;
-            this.btnRestore.Click += new System.EventHandler(this.btnRestore_Click);
+            btnRestore.Location = new Point(305, 335);
+            btnRestore.Name = "btnRestore";
+            btnRestore.Size = new Size(90, 30);
+            btnRestore.TabIndex = 3;
+            btnRestore.Text = "Restore";
+            btnRestore.UseVisualStyleBackColor = true;
+            btnRestore.Click += btnRestore_Click;
             // 
             // btnCancel
             // 
-            this.btnCancel.Location = new System.Drawing.Point(400, 335);
-            this.btnCancel.Name = "btnCancel";
-            this.btnCancel.Size = new System.Drawing.Size(90, 30);
-            this.btnCancel.TabIndex = 4;
-            this.btnCancel.Text = "Cancel";
-            this.btnCancel.UseVisualStyleBackColor = true;
-            this.btnCancel.Click += new System.EventHandler(this.btnCancel_Click);
+            btnCancel.Location = new Point(400, 335);
+            btnCancel.Name = "btnCancel";
+            btnCancel.Size = new Size(90, 30);
+            btnCancel.TabIndex = 4;
+            btnCancel.Text = "Cancel";
+            btnCancel.UseVisualStyleBackColor = true;
+            btnCancel.Click += btnCancel_Click;
             // 
             // RestoreBackupForm
             // 
-            this.AcceptButton = this.btnRestore;
-            this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(510, 385);
-            this.Controls.Add(this.btnCancel);
-            this.Controls.Add(this.btnRestore);
-            this.Controls.Add(this.chkUseAsMaster);
-            this.Controls.Add(this.lstBackups);
-            this.Controls.Add(this.lblInfo);
-            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-            this.Name = "RestoreBackupForm";
-            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "Restore Database Backup";
-            this.ResumeLayout(false);
-            this.PerformLayout();
+            AcceptButton = btnRestore;
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            CancelButton = btnCancel;
+            ClientSize = new Size(510, 385);
+            Controls.Add(btnCancel);
+            Controls.Add(btnRestore);
+            Controls.Add(chkUseAsMaster);
+            Controls.Add(lstBackups);
+            Controls.Add(lblInfo);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            Icon = (Icon)resources.GetObject("$this.Icon");
+            MaximizeBox = false;
+            MinimizeBox = false;
+            Name = "RestoreBackupForm";
+            StartPosition = FormStartPosition.CenterParent;
+            Text = "Restore Database Backup";
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion

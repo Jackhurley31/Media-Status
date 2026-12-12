@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using System.Runtime.InteropServices;
 
 namespace Media_Status
 {
@@ -11,6 +12,29 @@ namespace Media_Status
     {
         public BackupFileInfo? SelectedBackup { get; private set; }
         public bool UseAsNewMaster => chkUseAsMaster.Checked;
+
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private void ApplyTitleBarDarkMode(bool enabled)
+        {
+            if (!IsHandleCreated) return;
+
+            int useImmersiveDarkMode = enabled ? 1 : 0;
+            IntPtr hwnd = this.Handle;
+
+            if (DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useImmersiveDarkMode, sizeof(int)) != 0)
+            {
+                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref useImmersiveDarkMode, sizeof(int));
+            }
+        }
+
+
+
         private bool _darkMode;
 
         public static string BackupFolder => Path.Combine(
@@ -26,6 +50,7 @@ namespace Media_Status
 
             if (_darkMode)
             {
+                HandleCreated += (s, e) => ApplyTitleBarDarkMode(true);
                 ApplyDarkMode();
             }
 
@@ -134,6 +159,8 @@ namespace Media_Status
 
         private void ApplyDarkMode()
         {
+            ApplyTitleBarDarkMode(true);
+
             this.BackColor = Color.FromArgb(32, 32, 32);
             this.ForeColor = Color.White;
             lstBackups.BackColor = Color.FromArgb(45, 45, 48);

@@ -1,4 +1,5 @@
 ﻿using Media_Status;
+using MediaControlApp.Models;
 using MediaStatus;
 using System;
 using System.ComponentModel;
@@ -24,6 +25,9 @@ namespace MediaControlApp
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
         private readonly VideoSettings _videoSettings;
+
+        private List<MediaItem> _mediaItems;
+
         private UserSettings _userSettings;
         private bool _darkMode;
         private bool _isLoading = true; // Added flag to prevent premature saves during load
@@ -35,11 +39,13 @@ namespace MediaControlApp
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Action<bool> OnDarkModeChanged { get; set; }
 
+
         public OptionsForm(VideoSettings videoSettings, bool currentDarkMode)
         {
             InitializeComponent();
             _videoSettings = videoSettings;
             _darkMode = currentDarkMode;
+            _mediaItems = MediaCache.Load(MediaCache.MasterPath);
         }
 
         private void OptionsForm_Load(object sender, EventArgs e)
@@ -544,6 +550,30 @@ namespace MediaControlApp
             _userSettings.DisableTvMazeApi = CB_DisableTvMaze_API.Checked;
 
             AppConfig.Save(_userSettings);
+        }
+
+        private void btnStatistics_Click(object sender, EventArgs e)
+        {
+            if (_mediaItems == null)
+            {
+                try
+                {
+                    string fallbackJson = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "media_state.json");
+                    _mediaItems = File.Exists(fallbackJson)
+                        ? MediaCache.Load(fallbackJson)
+                        : new System.Collections.Generic.List<MediaItem>();
+                }
+                catch
+                {
+                    _mediaItems = new System.Collections.Generic.List<MediaItem>();
+                }
+            }
+
+            using (var statsForm = new StatisticsForm(_mediaItems, _darkMode))
+            {
+                statsForm.ShowDialog(this);
+            }
+
         }
     }
 }

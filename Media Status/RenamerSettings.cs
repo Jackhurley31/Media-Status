@@ -3,9 +3,10 @@ using Media_Status.Properties;
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
-using System.Linq;
 
 
 namespace MediaStatus
@@ -19,12 +20,39 @@ namespace MediaStatus
         public bool ReplaceDots => itemReplaceDots.Checked;
         public bool RemoveSpecial => itemRemoveSpecial.Checked;
 
+
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private void ApplyTitleBarDarkMode(bool enabled)
+        {
+            if (!IsHandleCreated) return;
+
+            int useImmersiveDarkMode = enabled ? 1 : 0;
+            IntPtr hwnd = this.Handle;
+
+            if (DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useImmersiveDarkMode, sizeof(int)) != 0)
+            {
+                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref useImmersiveDarkMode, sizeof(int));
+            }
+        }
+
+
+
+
+
         public AutoRenameSettingsForm(bool darkMode = false)
         {
             InitializeComponent();
 
             if (darkMode)
             {
+                HandleCreated += (s, e) => ApplyTitleBarDarkMode(true);
+                ApplyTitleBarDarkMode(true);
                 ApplyDarkModeToSettingsForm(this);
             }
 
@@ -149,6 +177,12 @@ namespace MediaStatus
                     case Panel pnl:
                         pnl.BackColor = darkBg;
                         ApplyDarkModeToSettingsForm(pnl);
+                        break;
+
+                    case ListBox lst:
+                        lst.BackColor = Color.FromArgb(24, 24, 24);
+                        lst.ForeColor = textFg;
+                        lst.BorderStyle = BorderStyle.FixedSingle;
                         break;
                 }
 

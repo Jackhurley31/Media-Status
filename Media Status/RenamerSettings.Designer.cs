@@ -17,6 +17,7 @@
 
         private void InitializeComponent()
         {
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(AutoRenameSettingsForm));
             grpPattern = new GroupBox();
             btnTagTitle = new Button();
             btnTagEpisode = new Button();
@@ -325,6 +326,7 @@
             Controls.Add(grpOptions);
             Controls.Add(grpPattern);
             FormBorderStyle = FormBorderStyle.FixedDialog;
+            Icon = (Icon)resources.GetObject("$this.Icon");
             Margin = new Padding(4, 3, 4, 3);
             MaximizeBox = false;
             MinimizeBox = false;
