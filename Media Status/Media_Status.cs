@@ -151,6 +151,7 @@ namespace MediaControlApp.Forms
 
 
             var menu = new ContextMenuStrip();
+
             menu.Opening += ContextMenu_Opening; // Wire up the Opening event
             menu.Items.Add("Open File Location", null, OpenFileLocation_Click);
             menu.Items.Add("Archive Show/Season", null, TreeArchive_Click); // Wire up TreeArchive_Click
@@ -3797,12 +3798,38 @@ namespace MediaControlApp.Forms
         }
 
 
+        public sealed class DarkMenuColorTable : ProfessionalColorTable
+        {
+            public override Color ToolStripDropDownBackground => Color.FromArgb(32, 34, 37);
+            public override Color ImageMarginGradientBegin => Color.FromArgb(32, 34, 37);
+            public override Color ImageMarginGradientMiddle => Color.FromArgb(32, 34, 37);
+            public override Color ImageMarginGradientEnd => Color.FromArgb(32, 34, 37);
+            public override Color MenuBorder => Color.FromArgb(64, 68, 75);
+            public override Color MenuItemBorder => Color.FromArgb(79, 84, 92);
+            public override Color MenuItemSelected => Color.FromArgb(54, 57, 63);
+            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(54, 57, 63);
+            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(54, 57, 63);
+            public override Color MenuItemPressedGradientBegin => Color.FromArgb(44, 47, 51);
+            public override Color MenuItemPressedGradientEnd => Color.FromArgb(44, 47, 51);
+            public override Color SeparatorDark => Color.FromArgb(64, 68, 75);
+            public override Color SeparatorLight => Color.FromArgb(64, 68, 75);
+        }
+
+        public sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
+        {
+            public DarkMenuRenderer() : base(new DarkMenuColorTable()) { }
+
+            protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+            {
+                e.TextColor = e.Item.Enabled
+                    ? Color.FromArgb(235, 237, 240)
+                    : Color.FromArgb(130, 136, 145);
+                base.OnRenderItemText(e);
+            }
+        }
 
         private void ApplyDarkMode(bool enabled)
         {
-
-
-
             Color back = enabled ? Color.FromArgb(30, 30, 30) : SystemColors.Control;
             Color text = enabled ? Color.White : Color.Black;
 
@@ -3834,14 +3861,14 @@ namespace MediaControlApp.Forms
                 treeShows.ForeColor = text;
             }
 
-
-
-
+            ApplyContextMenuTheme(
+                enabled,
+                treeShows?.ContextMenuStrip,
+                listEpisodes?.ContextMenuStrip
+            );
 
             ApplyButtonStyle(BtnCheckTVMAZE, Color.FromArgb(60, 64, 67), Color.DeepSkyBlue); // DeepSkyBlue (Blends nicely with dark forms)
             ApplyButtonStyle(BtnCheckIMDb, Color.FromArgb(60, 64, 67), Color.Gold); // Gold (Blends nicely with dark forms)
-
-
 
             ApplyTextBoxStyle(txtSearch, Color.FromArgb(60, 64, 67), Color.White, 32);
 
@@ -3856,18 +3883,60 @@ namespace MediaControlApp.Forms
             ApplyButtonStyle(BtnAutoRename, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
             ApplyButtonStyle(btnAbout, Color.FromArgb(60, 64, 67), Color.White); // Dark Charcoal (Blends nicely with dark forms)
 
-
-
             ApplyButtonStyle(btnArchive, Color.FromArgb(60, 64, 67), Color.White);
             ApplyButtonStyle(btnDelete, Color.FromArgb(60, 64, 67), Color.White); // Delete: Vibrant Coral Red (High-visibility destructive action)
             ApplyButtonStyle(btnMarkWatched, Color.FromArgb(225, 212, 187), Color.FromArgb(30, 30, 30));
             ApplyButtonStyle(btnResume, Color.FromArgb(0, 122, 204), Color.White);   // Accent Blue (Continue/Resume)
             ApplyButtonStyle(btnPlay, Color.FromArgb(20, 50, 25), Color.White);    // Action Green (Start Playback)
             ApplyButtonStyle(btnStop, Color.FromArgb(40, 25, 25), Color.White);    // Alert Red (Stop Playback)
+        }
 
+        private void ApplyContextMenuTheme(bool enabled, params ContextMenuStrip[] menus)
+        {
+            Color menuBack = enabled ? Color.FromArgb(40, 40, 40) : SystemColors.Control;
+            Color menuFore = enabled ? Color.White : Color.Black;
+            ToolStripRenderer renderer = enabled
+                ? new DarkMenuRenderer()
+                : new ToolStripProfessionalRenderer();
 
+            foreach (var menu in menus)
+            {
+                if (menu == null) continue;
 
+                menu.Renderer = renderer;
+                menu.BackColor = menuBack;
+                menu.ForeColor = menuFore;
 
+                ApplyToolStripItemTheme(menu.Items, menuBack, menuFore, renderer);
+            }
+        }
+
+        private void ApplyToolStripItemTheme(
+            ToolStripItemCollection items,
+            Color backColor,
+            Color foreColor,
+            ToolStripRenderer renderer)
+        {
+            foreach (ToolStripItem item in items)
+            {
+                item.BackColor = backColor;
+                item.ForeColor = foreColor;
+
+                if (item is ToolStripDropDownItem dropDown)
+                {
+                    if (dropDown.DropDown != null)
+                    {
+                        dropDown.DropDown.Renderer = renderer;
+                        dropDown.DropDown.BackColor = backColor;
+                        dropDown.DropDown.ForeColor = foreColor;
+                    }
+
+                    if (dropDown.HasDropDownItems)
+                    {
+                        ApplyToolStripItemTheme(dropDown.DropDownItems, backColor, foreColor, renderer);
+                    }
+                }
+            }
         }
 
         private void ApplyControlTheme(Control.ControlCollection controls, Color back, Color text, bool enabled)
@@ -3904,7 +3973,6 @@ namespace MediaControlApp.Forms
                 }
             }
         }
-
 
 
         private void UpdateButtonStates()
@@ -3970,6 +4038,12 @@ namespace MediaControlApp.Forms
         // Wire this handler to treeShows.ContextMenuStrip.Opening or ContextMenuStrip.Opening
         private void ContextMenu_Opening(object sender, CancelEventArgs e)
         {
+            ApplyContextMenuTheme(
+                darkMode,
+                treeShows?.ContextMenuStrip,
+                listEpisodes?.ContextMenuStrip
+            );
+
             bool hasValidSelection = HasValidSelectionForExplorer();
 
             // Toggle item visibility on Context Menu
@@ -5182,11 +5256,13 @@ namespace MediaControlApp.Forms
             if (_lastMovedLog.Count > 0)
             {
                 string details = string.Join("\n", _lastMovedLog);
-                MessageBox.Show(
+
+                DarkMessageBox.Show(
+                    this,
                     $"{_lastMovedLog.Count} file(s) successfully organized:\n\n{details}",
                     "Organization Summary",
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Information
+                    darkMode
                 );
             }
         }
@@ -5363,6 +5439,22 @@ namespace MediaControlApp.Forms
 
                 selectForm.BackColor = backColor;
                 selectForm.ForeColor = textColor;
+                if (darkMode)
+                {
+                    int useDark = 1;
+
+                    DwmSetWindowAttribute(
+                        selectForm.Handle,
+                        20,
+                        ref useDark,
+                        sizeof(int));
+
+                    DwmSetWindowAttribute(
+                        selectForm.Handle,
+                        19,
+                        ref useDark,
+                        sizeof(int));
+                }
 
                 Label lbl = new Label
                 {
@@ -6288,25 +6380,62 @@ namespace MediaControlApp.Forms
 
         private bool MatchesPickerCategory(TreeNode node, string choice)
         {
-            if (node == null) return false;
+            if (node == null)
+                return false;
 
             string text = node.Text.Replace("★ ", "").Trim();
 
-            // Exclude static category headers or year folders from being picked directly
-            string[] headers = { "Top", "Continue", "Watched", "Recently added", "Recently Added", "Films", "Film", "Other", "Favorites", "★ Favorites" };
-            if (Array.Exists(headers, h => h.Equals(text, StringComparison.OrdinalIgnoreCase)) || Regex.IsMatch(text, @"^(19|20)\d{2}$"))
+            string[] headers =
+            {
+        "Top",
+        "Continue",
+        "Watched",
+        "Recently added",
+        "Recently Added",
+        "Films",
+        "Film",
+        "Other",
+        "Favorites",
+        "★ Favorites"
+    };
+
+            if (Array.Exists(headers,
+                h => h.Equals(text, StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }
 
-            bool isFilmNode = node.Tag is List<MediaItem> mediaList && mediaList.Any(IsFilmItem) ||
-                              node.FullPath.Contains(@"\Films\", StringComparison.OrdinalIgnoreCase) ||
-                              node.FullPath.Contains(@"\Film\", StringComparison.OrdinalIgnoreCase);
+            if (Regex.IsMatch(text, @"^(19|20)\d{2}$"))
+                return false;
 
-            if (choice == "Film") return isFilmNode;
-            if (choice == "Show") return !isFilmNode;
+            var mediaList = node.Tag as List<MediaItem>;
 
-            return true; // "Either"
+            if (mediaList == null || mediaList.Count == 0)
+                return false;
+
+            bool isFilmNode = mediaList.Any(IsFilmItem);
+
+            if (choice == "Film")
+                return isFilmNode;
+
+            if (choice == "Show")
+                return !isFilmNode;
+
+            if (choice == "UnwatchedFilm")
+                return isFilmNode &&
+                       mediaList.Any(x => !x.IsWatched(AppConfig.CurrentUser));
+
+            if (choice == "UnwatchedShow")
+                return !isFilmNode &&
+                       mediaList.Any(x => !x.IsWatched(AppConfig.CurrentUser));
+
+            if (choice == "Favourite")
+                return mediaList.Any(x =>
+                    x.FavouriteByUser != null &&
+                    x.FavouriteByUser.TryGetValue(AppConfig.CurrentUser, out bool fav) &&
+                    fav);
+
+            return true;
         }
 
 
@@ -6364,7 +6493,7 @@ namespace MediaControlApp.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Random Picker";
-                dlg.Size = new Size(360, 260);
+                dlg.Size = new Size(380, 420);
                 dlg.StartPosition = FormStartPosition.CenterParent;
                 dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dlg.MaximizeBox = false;
@@ -6374,6 +6503,24 @@ namespace MediaControlApp.Forms
                 Color textColor = darkMode ? Color.White : Color.Black;
                 dlg.BackColor = backColor;
                 dlg.ForeColor = textColor;
+                if (darkMode)
+                {
+                    int useDark = 1;
+
+                    DwmSetWindowAttribute(
+                        dlg.Handle,
+                        20,
+                        ref useDark,
+                        sizeof(int));
+
+                    DwmSetWindowAttribute(
+                        dlg.Handle,
+                        19,
+                        ref useDark,
+                        sizeof(int));
+                }
+
+
 
                 Label lbl = new Label
                 {
@@ -6390,21 +6537,70 @@ namespace MediaControlApp.Forms
                     FlowDirection = FlowDirection.TopDown,
                     WrapContents = false,
                     Padding = new Padding(20),
-                    AutoScroll = true
+                    AutoScroll = false
                 };
 
-                Button btnFilm = CreateDialogButton("Film / Movie", Color.FromArgb(0, 122, 204));
-                Button btnShow = CreateDialogButton("TV Show", Color.FromArgb(40, 167, 69));
-                Button btnEither = CreateDialogButton("Surprise Me (Either)", Color.FromArgb(108, 117, 125));
+                CheckBox chkUnwatched = new CheckBox
+                {
+                    Text = "Unwatched Only",
+                    ForeColor = textColor,
+                    AutoSize = true,
+                    Padding = new Padding(5)
+                };
+
+                CheckBox chkFavourite = new CheckBox
+                {
+                    Text = "Favourite Only",
+                    ForeColor = textColor,
+                    AutoSize = true,
+                    Padding = new Padding(5)
+                };
+
+                Button btnEither = CreateDialogButton("🎲 Surprise Me", Color.FromArgb(108, 117, 125));
+                Button btnShow = CreateDialogButton("📺 TV Show", Color.FromArgb(40, 167, 69));
+                Button btnFilm = CreateDialogButton("🎬 Film / Movie", Color.FromArgb(0, 122, 204));
+                Button btnClose = CreateDialogButton("Close", Color.FromArgb(90, 90, 90));
 
                 string result = "";
-                btnFilm.Click += (s, e) => { result = "Film"; dlg.DialogResult = DialogResult.OK; dlg.Close(); };
-                btnShow.Click += (s, e) => { result = "Show"; dlg.DialogResult = DialogResult.Yes; dlg.Close(); };
-                btnEither.Click += (s, e) => { result = "Either"; dlg.DialogResult = DialogResult.Retry; dlg.Close(); };
+
+                //PickRandomItem
+
+                btnFilm.Click += (s, e) =>
+                {
+                    PickRandomItem(
+                        "Film",
+                        chkUnwatched.Checked,
+                        chkFavourite.Checked);
+                };
+
+                btnShow.Click += (s, e) =>
+                {
+                    PickRandomItem(
+                        "Show",
+                        chkUnwatched.Checked,
+                        chkFavourite.Checked);
+                };
+
+                btnEither.Click += (s, e) =>
+                {
+                    PickRandomItem(
+                        "Either",
+                        chkUnwatched.Checked,
+                        chkFavourite.Checked);
+                };
+                btnClose.Click += (s, e) =>
+                {
+                    dlg.DialogResult = DialogResult.Cancel;
+                };
+
+                pnlButtons.Controls.Add(chkUnwatched);
+                pnlButtons.Controls.Add(chkFavourite);
 
                 pnlButtons.Controls.Add(btnEither);
                 pnlButtons.Controls.Add(btnShow);
                 pnlButtons.Controls.Add(btnFilm);
+
+                pnlButtons.Controls.Add(btnClose);
 
                 dlg.Controls.Add(pnlButtons);
                 dlg.Controls.Add(lbl);
@@ -6413,6 +6609,75 @@ namespace MediaControlApp.Forms
                 return result;
             }
         }
+
+
+
+        private void PickRandomItem(
+    string choice,
+    bool unwatchedOnly,
+    bool favouritesOnly)
+        {
+            List<TreeNode> eligibleNodes = new();
+
+            foreach (TreeNode topNode in treeShows.Nodes)
+            {
+                CollectEligiblePickerNodes(
+                    topNode,
+                    choice,
+                    eligibleNodes);
+            }
+
+            eligibleNodes = eligibleNodes
+                .Where(n =>
+                {
+                    var mediaList = n.Tag as List<MediaItem>;
+
+                    if (mediaList == null || mediaList.Count == 0)
+                        return false;
+
+                    if (unwatchedOnly &&
+                        mediaList.All(x => x.IsWatched(AppConfig.CurrentUser)))
+                    {
+                        return false;
+                    }
+
+                    if (favouritesOnly &&
+                        !mediaList.Any(x =>
+                            x.FavouriteByUser != null &&
+                            x.FavouriteByUser.TryGetValue(
+                                AppConfig.CurrentUser,
+                                out bool fav) &&
+                            fav))
+                    {
+                        return false;
+                    }
+
+                    return true;
+                })
+                .ToList();
+
+            if (eligibleNodes.Count == 0)
+            {
+                DarkMessageBox.Show(
+                    this,
+                    "No matching media found.",
+                    "Random Picker",
+                    MessageBoxButtons.OK,
+                    darkMode);
+
+                return;
+            }
+
+            TreeNode selectedNode =
+                eligibleNodes[new Random()
+                    .Next(eligibleNodes.Count)];
+
+            treeShows.SelectedNode = selectedNode;
+            selectedNode.EnsureVisible();
+            treeShows.Focus();
+        }
+
+
 
         private Button CreateDialogButton(string text, Color col)
         {
