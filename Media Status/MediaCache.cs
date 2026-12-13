@@ -263,12 +263,19 @@ namespace Media_Status
                 Directory.CreateDirectory(dir);
             }
 
+            string tempDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MediaControlApp",
+                "tmp");
+
+            Directory.CreateDirectory(tempDir);
+
             // Clean up abandoned temp files older than 1 day
             try
             {
                 foreach (string oldTmp in Directory.GetFiles(
-                    dir,
-                    "media_state.json.*.tmp"))
+    tempDir,
+    "*.tmp"))
                 {
                     if (File.GetCreationTime(oldTmp) < DateTime.Now.AddDays(-1))
                     {
@@ -283,16 +290,15 @@ namespace Media_Status
 
             var json = JsonSerializer.Serialize(items, Options);
 
-            string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tempPath = Path.Combine(
+                tempDir,
+                Path.GetFileName(path) + "." +
+                Guid.NewGuid().ToString("N") +
+                ".tmp");
 
             File.WriteAllText(tempPath, json);
 
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-
-            File.Move(tempPath, path);
+            File.Move(tempPath, path, true);
         }
 
         public static List<MediaItem> Load(string path)

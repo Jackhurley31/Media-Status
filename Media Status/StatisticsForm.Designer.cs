@@ -16,6 +16,7 @@ namespace MediaControlApp
         private ColumnHeader colShow;
         private ColumnHeader colEpisodes;
         private ColumnHeader colWatched;
+        private ColumnHeader colRewatches;
         private ColumnHeader colCompletion;
         private ColumnHeader colRemaining;
         private Panel bottomPanel;
@@ -42,6 +43,7 @@ namespace MediaControlApp
             colShow = new ColumnHeader();
             colEpisodes = new ColumnHeader();
             colWatched = new ColumnHeader();
+            colRewatches = new ColumnHeader();
             colCompletion = new ColumnHeader();
             colRemaining = new ColumnHeader();
             bottomPanel = new Panel();
@@ -107,7 +109,7 @@ namespace MediaControlApp
             // lvShows
             // 
             lvShows.BorderStyle = BorderStyle.FixedSingle;
-            lvShows.Columns.AddRange(new ColumnHeader[] { colShow, colEpisodes, colWatched, colCompletion, colRemaining });
+            lvShows.Columns.AddRange(new ColumnHeader[] { colShow, colEpisodes, colWatched, colRewatches, colCompletion, colRemaining });
             lvShows.Dock = DockStyle.Fill;
             lvShows.Font = new Font("Segoe UI", 9.25F);
             lvShows.FullRowSelect = true;
@@ -132,6 +134,11 @@ namespace MediaControlApp
             // 
             colWatched.Text = "Watched";
             colWatched.Width = 85;
+            // 
+            // colRewatches
+            // 
+            colRewatches.Text = "Rewatches";
+            colRewatches.Width = 85;
             // 
             // colCompletion
             // 

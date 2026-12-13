@@ -106,6 +106,8 @@ namespace MediaControlApp
                     foreach (var u in item.FavouriteByUser.Keys) users.Add(u);
                 if (item.SavedPositionByUser != null)
                     foreach (var u in item.SavedPositionByUser.Keys) users.Add(u);
+                if (item.RewatchCountByUser != null)
+                    foreach (var u in item.RewatchCountByUser.Keys) users.Add(u);
             }
 
             cmbUserFilter.Items.Clear();
@@ -150,6 +152,19 @@ namespace MediaControlApp
                 .ToList();
 
             int watchedEpisodes = episodes.Count(e => e.IsWatched(user));
+
+            int totalRewatches = _items
+                .Where(i => i.RewatchCountByUser != null)
+                .Sum(i => i.RewatchCountByUser.TryGetValue(user, out int count) ? count : 0);
+
+            int showRewatches = episodes
+                .Where(i => i.RewatchCountByUser != null)
+                .Sum(i => i.RewatchCountByUser.TryGetValue(user, out int count) ? count : 0);
+
+            int filmRewatches = films
+                .Where(i => i.RewatchCountByUser != null)
+                .Sum(i => i.RewatchCountByUser.TryGetValue(user, out int count) ? count : 0);
+
             int inProgressEpisodes = episodes.Count(e => !e.IsWatched(user) && e.GetSavedPosition(user) > 0);
             int watchedFilms = films.Count(f => f.IsWatched(user));
             int completedShows = showGroups.Count(g => g.Any() && g.All(e => e.IsWatched(user)));
@@ -191,6 +206,7 @@ namespace MediaControlApp
             AppendLine("Films: ", $"{films.Count} total  ({watchedFilms} watched, {films.Count - watchedFilms} unwatched)");
             AppendLine("Overall Completion: ", $"{overallPercent:F1}% ({watchedEpisodes + watchedFilms} / {_items.Count} files)");
             AppendLine("Favourites: ", $"{favEpisodes} episodes  •  {favFilms} films");
+            AppendLine("Rewatches: ", $"{totalRewatches} total  ({showRewatches} shows/seasons  •  {filmRewatches} films)");
             AppendLine("Total Library Runtime: ", FormatSpan(totalDuration));
             AppendLine("Time Watched: ", FormatSpan(watchedDuration));
             AppendLine("Time Remaining: ", FormatSpan(remainingDuration));
@@ -202,12 +218,16 @@ namespace MediaControlApp
             {
                 int total = grp.Count();
                 int watched = grp.Count(e => e.IsWatched(user));
+                int rewatches = grp
+                    .Where(e => e.RewatchCountByUser != null)
+                    .Sum(e => e.RewatchCountByUser.TryGetValue(user, out int count) ? count : 0);
                 double pct = total > 0 ? (watched * 100.0) / total : 0;
                 TimeSpan rem = grp.Where(e => !e.IsWatched(user)).Aggregate(TimeSpan.Zero, (acc, x) => acc + x.Duration);
 
                 var li = new ListViewItem(grp.Key);
                 li.SubItems.Add(total.ToString());
                 li.SubItems.Add(watched.ToString());
+                li.SubItems.Add(rewatches.ToString());
                 li.SubItems.Add($"{pct:F0}%");
                 li.SubItems.Add(FormatSpan(rem));
                 lvShows.Items.Add(li);

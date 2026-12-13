@@ -2,18 +2,63 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Runtime.InteropServices;
+
+
+
+
+
 
 namespace MediaControlApp.Forms
 {
     public partial class AutoRenamePreviewForm : Form
     {
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(
+    IntPtr hwnd,
+    int dwAttribute,
+    ref int pvAttribute,
+    int cbAttribute);
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
+
+
+
+
+
         private bool _darkMode;
         public List<AutoRenamePreviewItem> ApprovedItems { get; private set; } = new List<AutoRenamePreviewItem>();
 
         public AutoRenamePreviewForm(List<AutoRenamePreviewItem> previewItems, bool darkMode)
         {
             _darkMode = darkMode;
+
             InitializeComponent();
+
+            if (_darkMode)
+            {
+                int useDark = 1;
+
+                try
+                {
+                    DwmSetWindowAttribute(
+                        this.Handle,
+                        DWMWA_USE_IMMERSIVE_DARK_MODE,
+                        ref useDark,
+                        sizeof(int));
+
+                    DwmSetWindowAttribute(
+                        this.Handle,
+                        DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+                        ref useDark,
+                        sizeof(int));
+                }
+                catch
+                {
+                }
+            }
+
             ApplyThemeAndData(previewItems);
         }
 

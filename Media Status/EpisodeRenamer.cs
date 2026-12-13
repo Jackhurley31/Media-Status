@@ -409,6 +409,18 @@ public static class EpisodeRenamer
 
             if (previewItems.Count == 0)
             {
+                if (isFilmSelection)
+                {
+                    DarkMessageBox.Show(
+                        parentForm,
+                        "No rename changes required.",
+                        "Auto-Rename",
+                        MessageBoxButtons.OK,
+                        darkMode);
+
+                    return;
+                }
+
                 RenameParentFolderAndUpdatePaths(
                     itemsToRename
                         .Select(i => new AutoRenamePreviewItem
@@ -426,7 +438,8 @@ public static class EpisodeRenamer
                 refreshAll();
                 refreshNodeSelection();
 
-                DarkMessageBox.Show(parentForm,
+                DarkMessageBox.Show(
+                    parentForm,
                     "Folder name checked and updated if required.",
                     "Auto-Rename",
                     MessageBoxButtons.OK,

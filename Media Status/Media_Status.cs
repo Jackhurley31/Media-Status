@@ -1260,6 +1260,49 @@ namespace MediaControlApp.Forms
 
 
 
+        private void CaptureExpandedNodes(
+    TreeNodeCollection nodes,
+    HashSet<string> expandedNodes)
+        {
+            foreach (TreeNode node in nodes)
+            {
+                if (node.IsExpanded)
+                {
+                    expandedNodes.Add(node.FullPath);
+                }
+
+                CaptureExpandedNodes(
+                    node.Nodes,
+                    expandedNodes);
+            }
+        }
+
+
+
+        private void RestoreExpandedNodes(
+    TreeNodeCollection nodes,
+    HashSet<string> expandedNodes)
+        {
+            foreach (TreeNode node in nodes)
+            {
+                if (expandedNodes.Contains(node.FullPath))
+                {
+                    node.Expand();
+                }
+
+                RestoreExpandedNodes(
+                    node.Nodes,
+                    expandedNodes);
+            }
+        }
+
+
+
+
+
+
+
+
         private List<string> _lastMovedLog = new();
 
         private void BuildShowTree(string filter = "")
@@ -1272,21 +1315,12 @@ namespace MediaControlApp.Forms
                 // =========================================================================
                 // SECTION 1: Capture expanded states and selected node path before clearing
                 // =========================================================================
-                var expandedShows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (TreeNode node in treeShows.Nodes)
-                {
-                    if (node.IsExpanded)
-                    {
-                        expandedShows.Add(node.Text.Replace("★ ", "").Trim());
-                    }
-                    foreach (TreeNode child in node.Nodes)
-                    {
-                        if (child.IsExpanded)
-                        {
-                            expandedShows.Add(child.Text.Replace("★ ", "").Trim());
-                        }
-                    }
-                }
+                var expandedShows = new HashSet<string>(
+    StringComparer.OrdinalIgnoreCase);
+
+                CaptureExpandedNodes(
+                    treeShows.Nodes,
+                    expandedShows);
 
                 string selectedShowName = null;
                 string selectedSeasonText = null;
@@ -1890,6 +1924,10 @@ namespace MediaControlApp.Forms
                 {
                     showsRootNode.Expand();
                 }
+
+
+                RestoreExpandedNodes(treeShows.Nodes,expandedShows);
+
 
                 if (nodeToSelect != null)
                 {
@@ -2881,8 +2919,19 @@ namespace MediaControlApp.Forms
                                 double localPos = localItem.SavedPositionByUser.TryGetValue(currentUser, out var lp) ? lp : 0;
                                 existingMasterItem.SavedPositionByUser[currentUser] = Math.Max(masterPos, localPos);
 
+                                // Preserve rewatch counts across merges
+                                existingMasterItem.RewatchCountByUser ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                                localItem.RewatchCountByUser ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+                                if (localItem.RewatchCountByUser.TryGetValue(currentUser, out var localRewatchCount))
+                                {
+                                    int masterRewatchCount = existingMasterItem.RewatchCountByUser.TryGetValue(currentUser, out var mrc) ? mrc : 0;
+                                    existingMasterItem.RewatchCountByUser[currentUser] = Math.Max(masterRewatchCount, localRewatchCount);
+                                }
+
                                 // Update path in case it was renamed
                                 existingMasterItem.FilePath = localItem.FilePath;
+
                             }
                             else
                             {
@@ -4152,6 +4201,42 @@ namespace MediaControlApp.Forms
 
 
 
+        private TreeNode FindNodeByTextRecursive(
+    TreeNodeCollection nodes,
+    string targetText)
+        {
+            foreach (TreeNode node in nodes)
+            {
+                string cleanText =
+                    node.Text.Replace("★ ", "").Trim();
+
+                if (cleanText.Equals(
+                    targetText,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return node;
+                }
+
+                TreeNode found =
+                    FindNodeByTextRecursive(
+                        node.Nodes,
+                        targetText);
+
+                if (found != null)
+                    return found;
+            }
+
+            return null;
+        }
+
+
+
+
+
+
+
+
+
         private async void BtnFavourite_Click(object sender, EventArgs e)
         {
             if (_isFavouriting) return;
@@ -4160,7 +4245,7 @@ namespace MediaControlApp.Forms
             bool isEpisodeSelection = false;
 
             // 1. Cache the currently selected node's text so we can re-select it after the tree rebuilds
-            string previouslySelectedNodeText = treeShows.SelectedNode?.Text;
+            string previouslySelectedNodeText = treeShows.SelectedNode?.Text.Replace("★ ", "").Trim();
 
             bool isFromTreeContextMenu = sender is ToolStripMenuItem menuItem && menuItem.Owner == treeShows.ContextMenuStrip;
 
@@ -4215,21 +4300,15 @@ namespace MediaControlApp.Forms
                 // 4. Restore the tree node selection using the cached text
                 if (!string.IsNullOrEmpty(previouslySelectedNodeText))
                 {
-                    foreach (TreeNode node in treeShows.Nodes)
+                    TreeNode restoredNode =
+                        FindNodeByTextRecursive(
+                            treeShows.Nodes,
+                            previouslySelectedNodeText);
+
+                    if (restoredNode != null)
                     {
-                        if (node.Text.Equals(previouslySelectedNodeText, StringComparison.OrdinalIgnoreCase))
-                        {
-                            treeShows.SelectedNode = node;
-                            break;
-                        }
-                        foreach (TreeNode child in node.Nodes)
-                        {
-                            if (child.Text.Equals(previouslySelectedNodeText, StringComparison.OrdinalIgnoreCase))
-                            {
-                                treeShows.SelectedNode = child;
-                                break;
-                            }
-                        }
+                        treeShows.SelectedNode = restoredNode;
+                        restoredNode.EnsureVisible();
                     }
                 }
 
@@ -6728,6 +6807,42 @@ namespace MediaControlApp.Forms
             );
 
             if (confirm != DialogResult.Yes) return;
+
+
+
+            bool fullyCompleted =
+    itemsToReset.All(ep =>
+        ep.IsWatched(currentUser));
+
+            if (fullyCompleted)
+            {
+                var firstItem = itemsToReset.First();
+
+                firstItem.RewatchCountByUser ??=
+                    new Dictionary<string, int>(
+                        StringComparer.OrdinalIgnoreCase);
+
+                firstItem.RewatchCountByUser.TryGetValue(
+                    currentUser,
+                    out int count);
+
+                int newCount = count + 1;
+                firstItem.RewatchCountByUser[currentUser] = newCount;
+
+                var masterFirst = items.FirstOrDefault(i =>
+                    string.Equals(i.FilePath, firstItem.FilePath, StringComparison.OrdinalIgnoreCase));
+
+                if (masterFirst != null && !ReferenceEquals(masterFirst, firstItem))
+                {
+                    masterFirst.RewatchCountByUser ??=
+                        new Dictionary<string, int>(
+                            StringComparer.OrdinalIgnoreCase);
+                    masterFirst.RewatchCountByUser[currentUser] = newCount;
+                }
+            }
+
+
+
 
             for (int idx = 0; idx < itemsToReset.Count; idx++)
             {

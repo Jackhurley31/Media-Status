@@ -26,6 +26,8 @@ namespace MediaControlApp.Models
         }
 
 
+        public Dictionary<string, int> RewatchCountByUser { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
 
         public DateTime CachedDateModified { get; set; }
 
