@@ -270,25 +270,14 @@ namespace Media_Status
 
             Directory.CreateDirectory(tempDir);
 
-            // Clean up abandoned temp files older than 1 day
-            try
-            {
-                foreach (string oldTmp in Directory.GetFiles(
-    tempDir,
-    "*.tmp"))
-                {
-                    if (File.GetCreationTime(oldTmp) < DateTime.Now.AddDays(-1))
-                    {
-                        File.Delete(oldTmp);
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore cleanup failures
-            }
+            string json = JsonSerializer.Serialize(items ?? new List<MediaItem>(), Options);
 
-            var json = JsonSerializer.Serialize(items, Options);
+            // Validation 1: Never save empty JSON
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new InvalidOperationException(
+                    $"Refusing to save empty JSON to '{path}'.");
+            }
 
             string tempPath = Path.Combine(
                 tempDir,
@@ -296,9 +285,73 @@ namespace Media_Status
                 Guid.NewGuid().ToString("N") +
                 ".tmp");
 
+            // Write temp file first
             File.WriteAllText(tempPath, json);
 
+            // Validation 2: Make sure temp file exists and has content
+            FileInfo tempInfo = new FileInfo(tempPath);
+
+            if (!tempInfo.Exists || tempInfo.Length == 0)
+            {
+                throw new IOException(
+                    $"Temporary file '{tempPath}' is empty.");
+            }
+
+            // Validation 3: Re-open and deserialize what we just wrote
+            string verifyJson = File.ReadAllText(tempPath);
+
+            var verifyData = JsonSerializer.Deserialize<List<MediaItem>>(
+                verifyJson,
+                Options);
+
+            if (verifyData == null)
+            {
+                throw new IOException(
+                    $"Verification failed after writing '{tempPath}'.");
+            }
+
+            // Keep a permanent last-known-good backup
+            string lastGoodPath = path + ".lastgood";
+
+            if (File.Exists(path))
+            {
+                File.Copy(path, lastGoodPath, true);
+            }
+
+            // Replace original
             File.Move(tempPath, path, true);
+
+            // Validation 4: Verify final file
+            FileInfo finalInfo = new FileInfo(path);
+
+            if (!finalInfo.Exists || finalInfo.Length == 0)
+            {
+                if (File.Exists(lastGoodPath))
+                {
+                    File.Copy(lastGoodPath, path, true);
+                }
+
+                throw new IOException(
+                    $"Saved file became empty. Restored last known good copy.");
+            }
+
+            // Validation 5: Verify deserializes after replacement
+            string finalJson = File.ReadAllText(path);
+
+            var finalData = JsonSerializer.Deserialize<List<MediaItem>>(
+                finalJson,
+                Options);
+
+            if (finalData == null)
+            {
+                if (File.Exists(lastGoodPath))
+                {
+                    File.Copy(lastGoodPath, path, true);
+                }
+
+                throw new IOException(
+                    $"Final verification failed. Restored last known good copy.");
+            }
         }
 
         public static List<MediaItem> Load(string path)
@@ -309,11 +362,44 @@ namespace Media_Status
             try
             {
                 var json = File.ReadAllText(path);
+
                 return JsonSerializer.Deserialize<List<MediaItem>>(json, Options)
                        ?? new List<MediaItem>();
             }
-            catch
+            catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine(
+                    $"Failed to load media cache '{path}': {ex}");
+
+                // Try the last known good backup
+                string lastGoodPath = path + ".lastgood";
+
+                if (File.Exists(lastGoodPath))
+                {
+                    try
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"Loading backup copy: {lastGoodPath}");
+
+                        var backupJson = File.ReadAllText(lastGoodPath);
+
+                        var backupData =
+                            JsonSerializer.Deserialize<List<MediaItem>>(
+                                backupJson,
+                                Options);
+
+                        if (backupData != null)
+                        {
+                            return backupData;
+                        }
+                    }
+                    catch (Exception backupEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"Backup load failed: {backupEx}");
+                    }
+                }
+
                 return new List<MediaItem>();
             }
         }
