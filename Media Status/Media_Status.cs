@@ -102,10 +102,6 @@ namespace MediaControlApp.Forms
             InitializeComponent();
 
 
-            // 2. Run the slow network scan asynchronously in the background after startup
-            _ = InitializeBackgroundScanAsync();
-
-
             // Runs every 3 minutes after an initial 3-minute delay
             _autoSaveTimer = new System.Threading.Timer(AutoSaveCallback, null, TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(3));
 
@@ -1300,6 +1296,33 @@ namespace MediaControlApp.Forms
 
 
 
+        private TreeNode FindNodeByFullPath(
+    TreeNodeCollection nodes,
+    string targetPath)
+        {
+            foreach (TreeNode node in nodes)
+            {
+                if (string.Equals(
+                    node.FullPath,
+                    targetPath,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return node;
+                }
+
+                TreeNode found =
+                    FindNodeByFullPath(
+                        node.Nodes,
+                        targetPath);
+
+                if (found != null)
+                    return found;
+            }
+
+            return null;
+        }
+
+
 
 
 
@@ -1322,23 +1345,65 @@ namespace MediaControlApp.Forms
                     treeShows.Nodes,
                     expandedShows);
 
+                string selectedFullPath = treeShows.SelectedNode?.FullPath;
+
+
+
+                string selectedRootNode = null;
                 string selectedShowName = null;
                 string selectedSeasonText = null;
 
                 if (treeShows.SelectedNode != null)
                 {
+                    TreeNode rootNode = treeShows.SelectedNode;
+
+                    while (rootNode.Parent != null)
+                    {
+                        rootNode = rootNode.Parent;
+                    }
+
+                    selectedRootNode =
+                        rootNode.Text
+                        .Replace("★ ", "")
+                        .Trim();
+
                     if (treeShows.SelectedNode.Parent != null)
                     {
-                        selectedShowName = treeShows.SelectedNode.Parent.Text.Replace("★ ", "").Trim();
-                        selectedSeasonText = treeShows.SelectedNode.Text.Replace("★ ", "").Trim();
+                        // TV Season node
+                        if (treeShows.SelectedNode.Text.StartsWith("Season ",
+                            StringComparison.OrdinalIgnoreCase))
+                        {
+                            selectedShowName =
+                                treeShows.SelectedNode.Parent.Text
+                                .Replace("★ ", "")
+                                .Trim();
+
+                            selectedSeasonText =
+                                treeShows.SelectedNode.Text
+                                .Replace("★ ", "")
+                                .Trim();
+                        }
+                        else
+                        {
+                            // Film node or show node under smart folders
+                            selectedShowName =
+                                treeShows.SelectedNode.Text
+                                .Replace("★ ", "")
+                                .Trim();
+
+                            selectedSeasonText = null;
+                        }
                     }
                     else
                     {
-                        selectedShowName = treeShows.SelectedNode.Text.Replace("★ ", "").Trim();
+                        selectedShowName =
+                            treeShows.SelectedNode.Text
+                            .Replace("★ ", "")
+                            .Trim();
                     }
                 }
 
-                treeShows.Nodes.Clear();
+                    treeShows.Nodes.Clear();
 
                 // =========================================================================
                 // SECTION 2: Filter media items
@@ -1350,6 +1415,21 @@ namespace MediaControlApp.Forms
                     : items.Where(i =>
                         (i.CachedSeriesName != null && i.CachedSeriesName.Contains(cleanFilter, StringComparison.OrdinalIgnoreCase)) ||
                         (i.FileName != null && i.FileName.Contains(cleanFilter, StringComparison.OrdinalIgnoreCase))).ToList();
+
+                bool MatchesSelectedRoot(TreeNode candidate)
+                {
+                    if (string.IsNullOrWhiteSpace(selectedRootNode) || candidate == null)
+                        return true;
+
+                    TreeNode root = candidate;
+                    while (root.Parent != null)
+                    {
+                        root = root.Parent;
+                    }
+
+                    string rootClean = root.Text.Replace("★ ", "").Trim();
+                    return string.Equals(rootClean, selectedRootNode, StringComparison.OrdinalIgnoreCase);
+                }
 
                 TreeNode nodeToSelect = null;
                 // =========================================================================
@@ -1487,14 +1567,7 @@ namespace MediaControlApp.Forms
                                 var seasonNode = showNode.Nodes.Add(seasonLabel);
                                 seasonNode.Tag = season.ToList();
 
-                                if (string.Equals(
-                                        selectedShowName,
-                                        showNameClean,
-                                        StringComparison.OrdinalIgnoreCase) &&
-                                    string.Equals(
-                                        selectedSeasonText,
-                                        seasonLabel,
-                                        StringComparison.OrdinalIgnoreCase))
+                                if (string.Equals(selectedRootNode,"Recently Added",StringComparison.OrdinalIgnoreCase) && string.Equals(selectedShowName,showNameClean,StringComparison.OrdinalIgnoreCase) && string.Equals(selectedSeasonText,seasonLabel,StringComparison.OrdinalIgnoreCase))
                                 {
                                     nodeToSelect = seasonNode;
                                 }
@@ -1517,10 +1590,7 @@ namespace MediaControlApp.Forms
                             var filmNode = monthNode.Nodes.Add(filmTitle);
                             filmNode.Tag = filmGroup.ToList();
 
-                            if (string.Equals(
-                                    selectedShowName,
-                                    filmTitle,
-                                    StringComparison.OrdinalIgnoreCase))
+                            if (string.Equals(selectedRootNode,"Recently Added",StringComparison.OrdinalIgnoreCase) && string.Equals(selectedShowName,filmTitle,StringComparison.OrdinalIgnoreCase))
                             {
                                 nodeToSelect = filmNode;
                             }
@@ -1593,7 +1663,8 @@ namespace MediaControlApp.Forms
                                 filmNode.ForeColor = darkMode ? Color.FromArgb(120, 220, 140) : Color.DarkGreen;
                             }
 
-                            if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
+                            if (string.Equals(selectedRootNode, "Films", StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
                             {
                                 nodeToSelect = filmNode;
                             }
@@ -1679,7 +1750,8 @@ namespace MediaControlApp.Forms
                                 watchedFilmNode.ForeColor = darkMode
                                     ? Color.FromArgb(120, 220, 140)
                                     : Color.DarkGreen;
-                                if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
+                                if (MatchesSelectedRoot(watchedFilmNode) &&
+                                     string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
                                     nodeToSelect = watchedFilmNode;
                             }
                             else if (hasFilmProgress && topContinueNode != null)
@@ -1687,14 +1759,16 @@ namespace MediaControlApp.Forms
                                 // Route partially watched films to Continue
                                 var continueFilmNode = topContinueNode.Nodes.Add(nodeText);
                                 continueFilmNode.Tag = groupList;
-                                if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
+                                if (MatchesSelectedRoot(continueFilmNode) &&
+                                     string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
                                     nodeToSelect = continueFilmNode;
                             }
                             else
                             {
                                 var filmNode = yearNode.Nodes.Add(nodeText);
                                 filmNode.Tag = groupList;
-                                if (string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
+                                if (MatchesSelectedRoot(filmNode) &&
+                                    string.Equals(selectedShowName, filmTitle, StringComparison.OrdinalIgnoreCase))
                                     nodeToSelect = filmNode;
                             }
                         }
@@ -1877,7 +1951,8 @@ namespace MediaControlApp.Forms
                             seasonNode.ForeColor = darkMode ? Color.LimeGreen : Color.DarkGreen;
                         }
 
-                        if (string.Equals(selectedShowName, showNameClean, StringComparison.OrdinalIgnoreCase) &&
+                        if (MatchesSelectedRoot(seasonNode) &&
+                            string.Equals(selectedShowName, showNameClean, StringComparison.OrdinalIgnoreCase) &&
                             string.Equals(selectedSeasonText, seasonLabel, StringComparison.OrdinalIgnoreCase))
                         {
                             nodeToSelect = seasonNode;
@@ -1893,7 +1968,9 @@ namespace MediaControlApp.Forms
                         showNode.Expand();
                     }
 
-                    if (string.Equals(selectedShowName, showNameClean, StringComparison.OrdinalIgnoreCase) && selectedSeasonText == null)
+                    if (MatchesSelectedRoot(showNode) &&
+                        string.Equals(selectedShowName, showNameClean, StringComparison.OrdinalIgnoreCase) &&
+                        selectedSeasonText == null)
                     {
                         nodeToSelect = showNode;
                     }
@@ -1932,6 +2009,7 @@ namespace MediaControlApp.Forms
                 if (nodeToSelect != null)
                 {
                     treeShows.SelectedNode = nodeToSelect;
+                    nodeToSelect.EnsureVisible();
                 }
             }
             finally
@@ -2000,6 +2078,8 @@ namespace MediaControlApp.Forms
 
         private void TreeShows_AfterSelect(object sender, TreeViewEventArgs e)
         {
+            if (e.Node == null) return;
+
             // Clear episode summary whenever a tree node (show/season) is selected
             if (txtEpisodeSummary != null)
             {
@@ -4244,8 +4324,12 @@ namespace MediaControlApp.Forms
             List<MediaItem> itemsToToggle = new();
             bool isEpisodeSelection = false;
 
-            // 1. Cache the currently selected node's text so we can re-select it after the tree rebuilds
-            string previouslySelectedNodeText = treeShows.SelectedNode?.Text.Replace("★ ", "").Trim();
+            // 1. Cache the selected node's text AND its full path so we don't jump to Recently Added
+            TreeNode previousNode = treeShows.SelectedNode;
+            string previouslySelectedNodeText = previousNode?.Text.Replace("★ ", "").Trim();
+            List<string> previousPath = GetCleanNodePath(previousNode);
+            bool wasInRecentlyAdded = previousPath.Count > 0 &&
+                previousPath[0].IndexOf("Recently Added", StringComparison.OrdinalIgnoreCase) >= 0;
 
             bool isFromTreeContextMenu = sender is ToolStripMenuItem menuItem && menuItem.Owner == treeShows.ContextMenuStrip;
 
@@ -4297,19 +4381,26 @@ namespace MediaControlApp.Forms
                 // 3. Rebuild the tree UI
                 BuildShowTree();
 
-                // 4. Restore the tree node selection using the cached text
-                if (!string.IsNullOrEmpty(previouslySelectedNodeText))
-                {
-                    TreeNode restoredNode =
-                        FindNodeByTextRecursive(
-                            treeShows.Nodes,
-                            previouslySelectedNodeText);
+                // 4. Restore by matching the node path first, avoiding Recently Added unless already there
+                TreeNode restoredNode = null;
 
-                    if (restoredNode != null)
-                    {
-                        treeShows.SelectedNode = restoredNode;
-                        restoredNode.EnsureVisible();
-                    }
+                if (previousPath.Count > 0)
+                {
+                    restoredNode = FindNodeByCleanPath(treeShows.Nodes, previousPath);
+                }
+
+                if (restoredNode == null && !string.IsNullOrEmpty(previouslySelectedNodeText))
+                {
+                    restoredNode = FindNodeByTextExcludingRecentlyAdded(
+                        treeShows.Nodes,
+                        previouslySelectedNodeText,
+                        allowRecentlyAdded: wasInRecentlyAdded);
+                }
+
+                if (restoredNode != null)
+                {
+                    treeShows.SelectedNode = restoredNode;
+                    restoredNode.EnsureVisible();
                 }
 
                 if (treeShows.SelectedNode?.Tag is List<MediaItem> activeSeasonItems)
@@ -4343,6 +4434,68 @@ namespace MediaControlApp.Forms
                 _isFavouriting = false;
             }
         }
+
+        private static List<string> GetCleanNodePath(TreeNode node)
+        {
+            List<string> path = new();
+            while (node != null)
+            {
+                path.Add(node.Text.Replace("★ ", "").Trim());
+                node = node.Parent;
+            }
+            path.Reverse();
+            return path;
+        }
+
+        private static TreeNode FindNodeByCleanPath(TreeNodeCollection nodes, List<string> path, int depth = 0)
+        {
+            if (nodes == null || depth >= path.Count) return null;
+
+            foreach (TreeNode node in nodes)
+            {
+                string cleanText = node.Text.Replace("★ ", "").Trim();
+                if (string.Equals(cleanText, path[depth], StringComparison.OrdinalIgnoreCase))
+                {
+                    if (depth == path.Count - 1)
+                        return node;
+
+                    TreeNode match = FindNodeByCleanPath(node.Nodes, path, depth + 1);
+                    if (match != null)
+                        return match;
+                }
+            }
+
+            return null;
+        }
+
+        private static TreeNode FindNodeByTextExcludingRecentlyAdded(
+            TreeNodeCollection nodes,
+            string targetText,
+            bool allowRecentlyAdded)
+        {
+            if (nodes == null) return null;
+
+            foreach (TreeNode node in nodes)
+            {
+                string cleanText = node.Text.Replace("★ ", "").Trim();
+                if (!allowRecentlyAdded &&
+                    cleanText.IndexOf("Recently Added", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    continue;
+                }
+
+                if (string.Equals(cleanText, targetText, StringComparison.OrdinalIgnoreCase))
+                    return node;
+
+                TreeNode match = FindNodeByTextExcludingRecentlyAdded(node.Nodes, targetText, allowRecentlyAdded);
+                if (match != null)
+                    return match;
+            }
+
+            return null;
+        }
+
+
 
 
 
