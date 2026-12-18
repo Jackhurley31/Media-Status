@@ -109,11 +109,12 @@ namespace MediaControlApp
         /// Resolves from local/cache or downloads and caches a TV show poster via TVMaze.
         /// </summary>
         public static async Task<Image> ResolveOrDownloadTvPosterAsync(
-            string targetDir,
-            string rawTitle,
-            string rootFolder,
-            CancellationToken cancellationToken,
-            bool DisableTvMazeApi = false)
+    string targetDir,
+    string rawTitle,
+    string rootFolder,
+    CancellationToken cancellationToken,
+    bool DisableTvMazeApi = false,
+    int? tvMazeShowId = null)
 
         {
             // 1. Check local folder artwork first
@@ -128,7 +129,15 @@ namespace MediaControlApp
             if (string.IsNullOrEmpty(cleanTitle)) return null;
 
             string masterCacheDir = GetMasterCacheDir(rootFolder);
-            string safeFileName = string.Join("_", cleanTitle.Split(Path.GetInvalidFileNameChars()));
+            string safeFileName = string.Join(
+    "_",
+    cleanTitle.Split(Path.GetInvalidFileNameChars()));
+
+            // Keep posters from different versions of a show separate.
+            if (tvMazeShowId.HasValue)
+            {
+                safeFileName += "_TVMaze_" + tvMazeShowId.Value;
+            }
             string masterCachedPath = Path.Combine(masterCacheDir, safeFileName + ".jpg");
 
             if (File.Exists(masterCachedPath))
@@ -143,7 +152,9 @@ namespace MediaControlApp
             using (HttpClient client = new HttpClient())
             {
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                string searchUrl = $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(cleanTitle)}";
+                string searchUrl = tvMazeShowId.HasValue
+    ? $"https://api.tvmaze.com/shows/{tvMazeShowId.Value}"
+    : $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(cleanTitle)}";
 
                 HttpResponseMessage response = await client.GetAsync(searchUrl, cancellationToken);
                 if (response.IsSuccessStatusCode)

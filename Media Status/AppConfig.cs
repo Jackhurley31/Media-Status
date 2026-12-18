@@ -226,7 +226,8 @@ namespace Media_Status
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Failed to load settings: {ex.Message}");
-                forceSave = true;
+                // Do not overwrite an existing settings file if reading/parsing failed temporarily
+                forceSave = !File.Exists(dynamicConfigPath);
             }
 
             if (settings == null)

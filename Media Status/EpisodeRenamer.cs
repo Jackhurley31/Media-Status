@@ -1,5 +1,6 @@
 ﻿using Media_Status;
 using MediaControlApp.Models;
+using MediaControlApp;
 using MediaControlApp.Forms;
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ public static class EpisodeRenamer
      ListView listEpisodes,
      TreeView treeShows,
      bool darkMode,
+     string rootFolder,
      Func<TreeNode, List<MediaItem>> getItemsFromNode,
      Func<string, string> buildFullPath,
      Action<MediaItem, string, string> transferState,
@@ -26,8 +28,8 @@ public static class EpisodeRenamer
      Action refreshAll,
      Action refreshNodeSelection)
     {
-       
-     
+
+
 
         List<MediaItem> itemsToRename = new();
         string targetName = string.Empty;
@@ -194,7 +196,8 @@ public static class EpisodeRenamer
                 foreach (var item in itemsToRename)
                 {
                     string oldFullPath = buildFullPath(item.FilePath);
-                    if (string.IsNullOrWhiteSpace(oldFullPath) || !File.Exists(oldFullPath)) continue;
+                    if (string.IsNullOrWhiteSpace(oldFullPath) ||
+                        !await Task.Run(() => File.Exists(oldFullPath))) continue;
 
                     string fileNameOnly = Path.GetFileNameWithoutExtension(oldFullPath);
 
@@ -255,50 +258,85 @@ public static class EpisodeRenamer
 
                 if (localSettings?.DisableTvMazeApi != true)
                 {
+                    string firstMediaPath = buildFullPath(itemsToRename.First().FilePath);
+                    int? tvMazeShowId = await TvMazeMatchManager.ResolveAsync(
+                        parentForm,
+                        rootFolder,
+                        firstMediaPath,
+                        cleanShowNameForApi,
+                        darkMode);
+
+                    // Never silently choose an ambiguous TVMaze series.
+                    if (!tvMazeShowId.HasValue)
+                    {
+                        DarkMessageBox.Show(
+                            parentForm,
+                            "No TVMaze series selected. No files were renamed.",
+                            "Auto-Rename",
+                            MessageBoxButtons.OK,
+                            darkMode);
+                        return;
+                    }
+
                     try
                     {
-                        using (HttpClient client = new HttpClient())
+                        using HttpClient client = new HttpClient();
+                        client.Timeout = TimeSpan.FromSeconds(5);
+                        client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
+
+                        // Fetch data only for the show that was selected/saved.
+                        string url = $"https://api.tvmaze.com/shows/{tvMazeShowId.Value}/episodes";
+                        using HttpResponseMessage response = await client.GetAsync(url);
+                        if (response.IsSuccessStatusCode)
                         {
-                            client.Timeout = TimeSpan.FromSeconds(5);
-                            client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
-
-                            string searchUrl = $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(cleanShowNameForApi)}&embed=episodes";
-                            HttpResponseMessage response = await client.GetAsync(searchUrl);
-
-                            if (response.IsSuccessStatusCode)
+                            string jsonResponse = await response.Content.ReadAsStringAsync();
+                            using JsonDocument doc = JsonDocument.Parse(jsonResponse);
+                            if (doc.RootElement.ValueKind == JsonValueKind.Array)
                             {
-                                string jsonResponse = await response.Content.ReadAsStringAsync();
-                                using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
+                                foreach (var epElem in doc.RootElement.EnumerateArray())
                                 {
-                                    if (doc.RootElement.TryGetProperty("_embedded", out var embedded) &&
-                                        embedded.TryGetProperty("episodes", out var episodesArray))
+                                    if (!epElem.TryGetProperty("season", out var sProp) ||
+                                        sProp.ValueKind != JsonValueKind.Number ||
+                                        !epElem.TryGetProperty("number", out var nProp) ||
+                                        nProp.ValueKind != JsonValueKind.Number)
+                                        continue;
+
+                                    string epName = epElem.TryGetProperty("name", out var nameProp) &&
+                                        nameProp.ValueKind == JsonValueKind.String
+                                        ? nameProp.GetString() ?? ""
+                                        : "";
+                                    if (!string.IsNullOrWhiteSpace(epName))
                                     {
-                                        foreach (var epElem in episodesArray.EnumerateArray())
-                                        {
-                                            if (epElem.TryGetProperty("season", out var sProp) && epElem.TryGetProperty("number", out var nProp))
-                                            {
-                                                if (nProp.ValueKind == JsonValueKind.Number)
-                                                {
-                                                    int s = sProp.GetInt32();
-                                                    int eNum = nProp.GetInt32();
-                                                    string epName = epElem.GetProperty("name").GetString() ?? "";
-                                                    episodeDict[(s, eNum)] = epName;
-                                                }
-                                            }
-                                        }
-                                        apiSuccess = true;
+                                        episodeDict[(sProp.GetInt32(), nProp.GetInt32())] = epName;
                                     }
                                 }
+                                apiSuccess = episodeDict.Count > 0;
                             }
                         }
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"TVMaze renamer lookup failed: {ex.Message}");
+                    }
+
+                    // Prevent a network/API error from renaming files with guessed titles.
+                    if (!apiSuccess)
+                    {
+                        DarkMessageBox.Show(
+                            parentForm,
+                            "Could not load episodes for the selected TVMaze series. No files were renamed.",
+                            "Auto-Rename",
+                            MessageBoxButtons.OK,
+                            darkMode);
+                        return;
+                    }
                 }
 
                 foreach (var item in itemsToRename)
                 {
                     string oldFullPath = buildFullPath(item.FilePath);
-                    if (string.IsNullOrWhiteSpace(oldFullPath) || !File.Exists(oldFullPath)) continue;
+                    if (string.IsNullOrWhiteSpace(oldFullPath) ||
+                        !await Task.Run(() => File.Exists(oldFullPath))) continue;
 
                     string fileNameOnly = Path.GetFileNameWithoutExtension(oldFullPath);
 
@@ -323,6 +361,10 @@ public static class EpisodeRenamer
                             }
                         }
                     }
+
+                    // If TVMaze has no corresponding episode, leave that file untouched.
+                    if (apiSuccess && !episodeDict.ContainsKey((season, episode)))
+                        continue;
 
                     string epTitle = string.Empty;
                     if (apiSuccess && episodeDict.TryGetValue((season, episode), out string matchedTitle) && !string.IsNullOrWhiteSpace(matchedTitle))
@@ -409,48 +451,10 @@ public static class EpisodeRenamer
 
             if (previewItems.Count == 0)
             {
-                if (isFilmSelection)
-                {
-                    DarkMessageBox.Show(
-                        parentForm,
-                        "No rename changes required.",
-                        "Auto-Rename",
-                        MessageBoxButtons.OK,
-                        darkMode);
-
-                    return;
-                }
-
-                RenameParentFolderAndUpdatePaths(
-                    itemsToRename
-                        .Select(i => new AutoRenamePreviewItem
-                        {
-                            MediaItem = i,
-                            NewFullPath = buildFullPath(i.FilePath)
-                        })
-                        .ToList(),
-                    targetName,
-                    isFilmSelection,
-                    commonJunkRegex);
-
-                saveAndMergeState().Wait();
-
-                refreshAll();
-                refreshNodeSelection();
-
-                DarkMessageBox.Show(
-                    parentForm,
-                    "Folder name checked and updated if required.",
-                    "Auto-Rename",
-                    MessageBoxButtons.OK,
-                    darkMode);
-
+                DarkMessageBox.Show(parentForm, "No filename changes required.",
+                    "Auto-Rename", MessageBoxButtons.OK, darkMode);
                 return;
             }
-
-
-
-
 
             // =========================================================================
             // SHOW BEFORE/AFTER PREVIEW DIALOG (YES / NO)
@@ -521,13 +525,8 @@ public static class EpisodeRenamer
                             targetName,
                             isFilmSelection,
                             commonJunkRegex);
-
-                        saveAndMergeState().Wait();
-
-
-
                     });
-
+                    await saveAndMergeState();
                     refreshAll();
                     refreshNodeSelection();
 

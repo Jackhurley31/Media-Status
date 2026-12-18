@@ -150,15 +150,17 @@ namespace MediaControlApp.Forms
 
             menu.Opening += ContextMenu_Opening; // Wire up the Opening event
             menu.Items.Add("Open File Location", null, OpenFileLocation_Click);
-            menu.Items.Add("Archive Show/Season", null, TreeArchive_Click); // Wire up TreeArchive_Click
-            menu.Items.Add("Favourite Season", null, BtnFavourite_Click);
-            menu.Items.Add("Rewatch Show/Season", null, btnRewatch_Click);// Wire up TreeRewatch_Click
-            menu.Items.Add("Delete Show/Season", null, btnDelete_Click);   // Wire up btnDelete_Click (or populate TreeDelete_Click)
+            menu.Items.Add("Favourite", null, BtnFavourite_Click);
+            menu.Items.Add("Rewatch Show/Film", null, btnRewatch_Click);// Wire up TreeRewatch_Click
+            menu.Items.Add("Archive", null, TreeArchive_Click); // Wire up TreeArchive_Click
+            menu.Items.Add("Delete Show/Film", null, btnDelete_Click);   // Wire up btnDelete_Click (or populate TreeDelete_Click)
 
             treeShows.ContextMenuStrip = menu;
 
             // Inside MainForm() constructor:
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Auto-Fix Episode Names (Web API)", null, BtnAutoRename_Click);
+            menu.Items.Add("Change TVMaze Series Match...", null, ChangeTvMazeMatch_Click);
 
 
             menu.Items.Add(new ToolStripSeparator());
@@ -186,7 +188,7 @@ namespace MediaControlApp.Forms
                         .FirstOrDefault(i => i.Text.Contains("Favourite"));
                     if (favMenuItem != null)
                     {
-                        favMenuItem.Text = e.Node.Parent == null ? "Favourite Entire Show" : "Favourite Season";
+                        favMenuItem.Text = e.Node.Parent == null ? "Favourite Entire Show" : "Favourite";
                     }
                 }
             };
@@ -2820,12 +2822,31 @@ namespace MediaControlApp.Forms
                 _posterCancellationTokenSource?.Cancel();
                 _posterCancellationTokenSource = new CancellationTokenSource();
 
+                int? tvMazeShowId = null;
+
+                bool onlineEnabled =
+                    _userSettings?.DisableTvMazeApi != true;
+
+                if (onlineEnabled &&
+                    matchedItem != null &&
+                    !string.IsNullOrWhiteSpace(matchedItem.FilePath))
+                {
+                    // Only retrieve an already saved TVMaze ID.
+                    // Never perform an API search or open a selection
+                    // dialog during ordinary TreeView navigation.
+                    tvMazeShowId = TvMazeMatchManager.GetSavedId(
+                        RootFolder,
+                        BuildFullPath(matchedItem.FilePath));
+                }
+
+
                 Image posterImg = await PosterManager.ResolveOrDownloadTvPosterAsync(
                     targetDir,
                     sourceNameToClean,
                     RootFolder,
                     _posterCancellationTokenSource.Token,
-                    _userSettings?.DisableTvMazeApi == true);
+                    !onlineEnabled || !tvMazeShowId.HasValue,
+                    tvMazeShowId);
 
                 if (!_posterCancellationTokenSource.Token.IsCancellationRequested)
                 {
@@ -3163,7 +3184,12 @@ namespace MediaControlApp.Forms
             }
 
             // 1. Hydrate missing durations immediately using the local C-drive cache
-            List<MediaItem> cachedItems = MediaCache.LoadLocal();
+            // Load local cache without blocking the UI
+            List<MediaItem> cachedItems = await Task.Run(() => MediaCache.LoadLocal());
+
+            // Stop processing if the user has selected another season
+            if (!ReferenceEquals(currentEpisodes, eps) || IsDisposed)
+                return;
             var cacheDict = new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in cachedItems)
             {
@@ -3731,8 +3757,7 @@ namespace MediaControlApp.Forms
                     existingItem.FilePath = file;
                     try { existingItem.CachedDateModified = File.GetLastWriteTime(file); } catch { }
 
-                    if (string.IsNullOrWhiteSpace(existingItem.CachedSeriesName))
-                        existingItem.CacheParsed();
+                    existingItem.CacheParsed();
 
                     activeFoundItems.Add(existingItem);
                 }
@@ -3742,8 +3767,7 @@ namespace MediaControlApp.Forms
                     movedItem.FilePath = file;
                     try { movedItem.CachedDateModified = File.GetLastWriteTime(file); } catch { }
 
-                    if (string.IsNullOrWhiteSpace(movedItem.CachedSeriesName))
-                        movedItem.CacheParsed();
+                    movedItem.CacheParsed();
 
                     activeFoundItems.Add(movedItem);
                     fileNameDict.Remove(Path.GetFileName(file));
@@ -4175,7 +4199,6 @@ namespace MediaControlApp.Forms
 
             bool hasValidSelection = HasValidSelectionForExplorer();
 
-            // Toggle item visibility on Context Menu
             var openMenuItem = treeShows.ContextMenuStrip?.Items
                 .OfType<ToolStripMenuItem>()
                 .FirstOrDefault(i => i.Text.Contains("Open File Location"));
@@ -4184,7 +4207,136 @@ namespace MediaControlApp.Forms
             {
                 openMenuItem.Visible = hasValidSelection;
             }
+
+            // Only offer TVMaze matching for actual shows.
+            var matchMenuItem = treeShows.ContextMenuStrip?.Items
+                .OfType<ToolStripMenuItem>()
+                .FirstOrDefault(i => i.Text == "Change TVMaze Series Match...");
+
+            if (matchMenuItem != null)
+            {
+                TreeNode node = treeShows.SelectedNode;
+
+                bool isTvShow = false;
+
+                if (node != null)
+                {
+                    TreeNode root = node;
+
+                    while (root.Parent != null)
+                        root = root.Parent;
+
+                    // Allow TV shows in any library section.
+                    var showItems = GetItemsFromNode(node);
+
+                    if (showItems.Count > 0)
+                    {
+                        isTvShow = showItems.All(item => !IsFilmItem(item));
+                    }
+                }
+
+                matchMenuItem.Visible = isTvShow;
+            }
         }
+
+
+
+        private async void ChangeTvMazeMatch_Click(object sender, EventArgs e)
+        {
+            TreeNode selectedNode = treeShows.SelectedNode;
+
+            if (selectedNode == null)
+                return;
+
+            try
+            {
+                // Accept TV shows from Shows, Continue,
+                // Recently Added and Watched.
+
+                var selectedItems = GetItemsFromNode(selectedNode);
+
+                if (selectedItems.Count == 0 ||
+                    selectedItems.Any(item => IsFilmItem(item)))
+                {
+                    return;
+                }
+
+                // Get a media item belonging to the selected show.
+                var showItems = GetItemsFromNode(selectedNode);
+
+                if (showItems.Count == 0 && selectedNode.Parent != null)
+                {
+                    showItems = GetItemsFromNode(selectedNode.Parent);
+                }
+
+                MediaItem mediaItem = showItems.FirstOrDefault();
+
+                if (mediaItem == null ||
+                    string.IsNullOrWhiteSpace(mediaItem.FilePath))
+                {
+                    return;
+                }
+
+                string showName = mediaItem.CachedSeriesName;
+
+                if (string.IsNullOrWhiteSpace(showName))
+                {
+                    DarkMessageBox.Show(
+                        this,
+                        "Could not identify the selected TV show.",
+                        "TVMaze Match",
+                        MessageBoxButtons.OK,
+                        darkMode);
+
+                    return;
+                }
+
+                string fullPath = BuildFullPath(mediaItem.FilePath);
+
+                int? previousId = TvMazeMatchManager.GetSavedId(
+                    RootFolder,
+                    fullPath);
+
+                // Force the selection dialog to appear again.
+                int? selectedId = await TvMazeMatchManager.ResolveAsync(
+                    this,
+                    RootFolder,
+                    fullPath,
+                    showName,
+                    darkMode,
+                    forceSelection: true);
+
+                if (!selectedId.HasValue)
+                    return;
+
+                if (previousId == selectedId)
+                    return;
+
+                DarkMessageBox.Show(
+                    this,
+                    $"TVMaze series match updated successfully.\n\n" +
+                    $"Show: {showName}\n" +
+                    $"TVMaze ID: {selectedId.Value}\n\n" +
+                    "The new selection will be used for future online lookups.",
+                    "TVMaze Match Updated",
+                    MessageBoxButtons.OK,
+                    darkMode);
+            }
+            catch (Exception ex)
+            {
+                DarkMessageBox.Show(
+                    this,
+                    $"Could not update TVMaze match:\n\n{ex.Message}",
+                    "TVMaze Error",
+                    MessageBoxButtons.OK,
+                    darkMode);
+            }
+        }
+
+
+
+
+
 
         private bool HasValidSelectionForExplorer()
         {
@@ -6352,6 +6504,7 @@ namespace MediaControlApp.Forms
                 listEpisodes,
                 treeShows,
                 darkMode,
+                RootFolder,
                 node => GetItemsFromNode(node),
                 path => BuildFullPath(path),
                 (item, oldPath, newPath) => TransferMediaItemState(item, oldPath, newPath),

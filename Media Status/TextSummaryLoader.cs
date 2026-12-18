@@ -490,8 +490,10 @@ namespace MediaControlApp
             int episode,
             string rootFolder,
             bool disableApis = false,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            int? tvMazeShowId = null)
         {
+            // 1. Always prefer user-provided summaries beside the media.
             string localFile = FindLocalSummaryFile(targetDirOrFile, showName, season, episode);
             if (!string.IsNullOrEmpty(localFile))
             {
@@ -509,7 +511,17 @@ namespace MediaControlApp
                 }
             }
 
+            // 2. Use a separate online cache per TVMaze show ID.
+            // Your original, manually managed SXXEYY cache is preserved on disk.
             string cachedPath = BuildTvCacheFilePath(rootFolder, targetDirOrFile, showName, season, episode);
+            if (tvMazeShowId.HasValue)
+            {
+                cachedPath = Path.Combine(
+                    Path.GetDirectoryName(cachedPath)!,
+                    "TVMaze_" + tvMazeShowId.Value,
+                    Path.GetFileName(cachedPath));
+            }
+
             if (File.Exists(cachedPath))
             {
                 try
@@ -526,6 +538,7 @@ namespace MediaControlApp
                         };
                     }
                 }
+                catch (OperationCanceledException) { throw; }
                 catch { }
             }
 
@@ -540,36 +553,56 @@ namespace MediaControlApp
             }
 
             string searchShow = PosterManager.CleanTitle(showName);
-            if (string.IsNullOrWhiteSpace(searchShow))
+            if (string.IsNullOrWhiteSpace(searchShow) && !tvMazeShowId.HasValue)
                 return null;
 
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("MediaControlApp/1.0");
 
-            string searchUrl = $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(searchShow)}&embed=episodes";
-            HttpResponseMessage response = await client.GetAsync(searchUrl, cancellationToken);
+            // ID-specific endpoint returns a JSON array; single-search embeds an array.
+            string searchUrl = tvMazeShowId.HasValue
+                ? $"https://api.tvmaze.com/shows/{tvMazeShowId.Value}/episodes"
+                : $"https://api.tvmaze.com/singlesearch/shows?q={Uri.EscapeDataString(searchShow)}&embed=episodes";
+
+            using HttpResponseMessage response = await client.GetAsync(searchUrl, cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return null;
 
             string jsonResponse = await response.Content.ReadAsStringAsync(cancellationToken);
             using JsonDocument doc = JsonDocument.Parse(jsonResponse);
 
-            if (!doc.RootElement.TryGetProperty("_embedded", out var embedded) ||
-                !embedded.TryGetProperty("episodes", out var episodesArray))
-                return null;
+            JsonElement episodesArray;
+            if (tvMazeShowId.HasValue)
+            {
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                    return null;
+                episodesArray = doc.RootElement;
+            }
+            else
+            {
+                if (!doc.RootElement.TryGetProperty("_embedded", out var embedded) ||
+                    !embedded.TryGetProperty("episodes", out episodesArray) ||
+                    episodesArray.ValueKind != JsonValueKind.Array)
+                    return null;
+            }
 
             foreach (var epElem in episodesArray.EnumerateArray())
             {
-                if (!epElem.TryGetProperty("season", out var sProp) || !epElem.TryGetProperty("number", out var nProp))
+                if (!epElem.TryGetProperty("season", out var sProp) ||
+                    sProp.ValueKind != JsonValueKind.Number ||
+                    !epElem.TryGetProperty("number", out var nProp) ||
+                    nProp.ValueKind != JsonValueKind.Number)
                     continue;
 
                 if (sProp.GetInt32() == season && nProp.GetInt32() == episode)
                 {
-                    string summary = epElem.TryGetProperty("summary", out var sumProp) && sumProp.ValueKind == JsonValueKind.String
+                    string summary = epElem.TryGetProperty("summary", out var sumProp) &&
+                                     sumProp.ValueKind == JsonValueKind.String
                         ? NormalizeText(sumProp.GetString())
                         : null;
 
                     double? rating = epElem.TryGetProperty("rating", out var ratObj) &&
+                                     ratObj.ValueKind == JsonValueKind.Object &&
                                      ratObj.TryGetProperty("average", out var avgProp) &&
                                      avgProp.ValueKind == JsonValueKind.Number
                         ? avgProp.GetDouble()
@@ -582,6 +615,7 @@ namespace MediaControlApp
                             string cacheContent = FormatCacheContent(summary, rating, "TVMaze");
                             await WriteCacheFileAsync(cachedPath, cacheContent, cancellationToken);
                         }
+                        catch (OperationCanceledException) { throw; }
                         catch { }
                     }
 

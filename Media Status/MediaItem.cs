@@ -97,7 +97,13 @@ namespace MediaControlApp.Models
         {
             string fileNameNoExt = Path.GetFileNameWithoutExtension(FileName);
 
-            // 1. Try extracting series name from filename before season/episode tags
+            // 1. If inside a season/specials folder under a show folder, prefer the parent show folder
+            if (IsInsideSeasonOrSpecialsFolder(out string parentShowName) && !string.IsNullOrWhiteSpace(parentShowName))
+            {
+                return parentShowName;
+            }
+
+            // 2. Try extracting series name from filename before season/episode tags
             Match match = Regex.Match(fileNameNoExt, @"^(.*?)(?=[._\s-]*(?:S\d+|S\d+E\d+|\d+x\d+|Season\s*\d+|Episode\s*\d+))", RegexOptions.IgnoreCase);
 
             string parsedFromFileName = "";
@@ -111,15 +117,51 @@ namespace MediaControlApp.Models
                 return parsedFromFileName;
             }
 
-            // 2. Extract series name from folder structure
+            // 3. Extract series name from folder structure
             string folderSeriesName = ExtractSeriesFromFolder();
             if (!string.IsNullOrWhiteSpace(folderSeriesName))
             {
                 return folderSeriesName;
             }
 
-            // 3. Fallback to cleaned filename
+            // 4. Fallback to cleaned filename
             return CleanName(fileNameNoExt);
+        }
+
+        private bool IsInsideSeasonOrSpecialsFolder(out string showName)
+        {
+            showName = string.Empty;
+            if (string.IsNullOrWhiteSpace(FilePath)) return false;
+
+            try
+            {
+                string dirPath = Path.GetDirectoryName(FilePath);
+                if (string.IsNullOrEmpty(dirPath)) return false;
+
+                string immediateFolder = Path.GetFileName(dirPath);
+                if (string.IsNullOrWhiteSpace(immediateFolder)) return false;
+
+                if (Regex.IsMatch(immediateFolder, @"^(Season\s*\d+|S\d+|Specials)$", RegexOptions.IgnoreCase))
+                {
+                    string grandParentPath = Path.GetDirectoryName(dirPath);
+                    if (!string.IsNullOrEmpty(grandParentPath))
+                    {
+                        string grandParentName = Path.GetFileName(grandParentPath);
+                        if (!string.IsNullOrWhiteSpace(grandParentName) &&
+                            !grandParentName.Equals("Archive", StringComparison.OrdinalIgnoreCase) &&
+                            !grandParentName.Equals("ToSort", StringComparison.OrdinalIgnoreCase) &&
+                            !grandParentName.Contains(":"))
+                        {
+                            string normalizedFolder = Regex.Replace(grandParentName, @"\b(19|20)\d{2}\b", "");
+                            showName = CleanName(normalizedFolder);
+                            return !string.IsNullOrWhiteSpace(showName);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return false;
         }
 
         private string ExtractSeriesFromFolder()
@@ -137,10 +179,10 @@ namespace MediaControlApp.Models
                 if (Regex.IsMatch(parentDirName, @"^(Season\s*\d+|S\d+|Specials)$", RegexOptions.IgnoreCase))
                 {
                     string grandParentPath = Path.GetDirectoryName(dirPath);
-                    if (!string.IsNullOrEmpty(grandParentPath))
-                    {
-                        parentDirName = Path.GetFileName(grandParentPath);
-                    }
+                    if (string.IsNullOrEmpty(grandParentPath))
+                        return "";
+
+                    parentDirName = Path.GetFileName(grandParentPath);
                 }
 
                 // Ignore root/utility folders
